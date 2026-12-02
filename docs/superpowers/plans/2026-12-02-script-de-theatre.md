@@ -1,6 +1,6 @@
 # Script de théâtre à partir d'un épisode — plan de construction
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use executing-plans to implement this plan task-by-task, in a single session, **without subagents** (décision de l'utilisateur). Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** une commande `theatre` qui transforme un mp4 en fichier de script de théâtre relisible (répliques attribuées, scènes provisoires, images), plus les consignes qui permettent à une IA d'écrire les didascalies puis de mettre en page dans DesignCraft.
 
@@ -9,6 +9,16 @@
 **Tech Stack:** Python 3.12, faster-whisper (déjà là), pyannote.audio (à faire cohabiter, tâche 1), ffmpeg / ffprobe, Pillow (planches-contact), `tomllib`, `wave`, pytest. DesignCraft par son MCP pour la tâche 13.
 
 **Spec:** `docs/superpowers/specs/2026-12-02-script-de-theatre-design.md` — à lire avant de commencer ; le plan en découle et ne la répète pas.
+
+## Contexte pour la session qui exécute
+
+- Le travail se fait sur la branche `theatre`, déjà créée ; la conception et ce plan y sont enregistrés. Un commit par tâche, sur cette branche.
+- L'utilisateur écrit en français et n'est pas développeur de métier sur ces sujets : lui parler simplement, sans jargon.
+- Une seule session fait tout, sans sous-agent. Là où une relecture « à froid » aiderait, relire soi-même le fichier seul, comme si on ne connaissait pas le projet.
+- Trois moments demandent l'utilisateur : la tâche 1 (compte et jeton Hugging Face), la tâche 13 (un fichier vidéo pour l'essai, puis son avis sur le rendu), et tout blocage prévu par la spec (« en parler à l'utilisateur »). En dehors de ces moments, avancer sans demander.
+- Le MCP de DesignCraft est déclaré pour tous les projets (`designcraft`, chemin complet de `designcraft-cli.exe`). S'il manque au démarrage de la tâche 13, le dire à l'utilisateur plutôt que de contourner.
+- `test.aac`, à la racine, est un fichier de l'utilisateur non suivi par git : lecture seule, ne pas l'ajouter au dépôt.
+- La maquette choisie par l'utilisateur est dans `.superpowers/brainstorm/767-1796238410/content/mise-en-page.html` (dossier ignoré par git) : la tâche 12 la copie dans le paquet.
 
 ## Global Constraints
 
@@ -731,7 +741,7 @@ def test_consignes_are_packaged_and_complete():
     assert (folder / "mise-en-page.md").is_file()
 ```
 
-- [ ] **Step 2–4 :** échec, rédaction, vert. **Step 5 : relecture à froid** : confier `didascalies.md` seul à un sous-agent neuf (modèle `opus`) avec la question « que te manque-t-il pour faire ce travail sans poser de question ? » ; intégrer ses réponses. **Step 6 :** commit `docs(theatre): consignes de la séance de didascalies`.
+- [ ] **Step 2–4 :** échec, rédaction, vert. **Step 5 : relecture à froid** : relire `didascalies.md` seul, du début à la fin, en se demandant à chaque étape « avec ce seul fichier et le dossier de travail, est-ce que je saurais quoi faire, et où écrire ? » ; combler chaque manque. **Step 6 :** commit `docs(theatre): consignes de la séance de didascalies`.
 
 ---
 
@@ -743,7 +753,7 @@ Tâche de vérification réelle. **Demande à l'utilisateur** un fichier vidéo 
 
 - [ ] **Step 1 : Extrait de 10 minutes.** `theatre prepare <video> --debut 00:05:00 --fin 00:15:00`. Relever : durée de calcul de chaque étape, mémoire vidéo maximale, nombre de voix, de scènes, de répliques douteuses.
 - [ ] **Step 2 : Juger à l'œil et à l'oreille**, sur `distribution.html` et dix répliques prises au hasard : les voix sont-elles séparées de façon utilisable ? Y a-t-il des phrases inventées sur la musique ? Les scènes provisoires sont-elles trop longues (plusieurs décors dans une planche) ? Régler `[theatre]` et `--voix-min/--voix-max` en conséquence ; noter les valeurs retenues dans `config.toml`. Si les scènes sont inutilisables, ajouter le regroupement par ressemblance d'image (voir « Écarts assumés ») dans une tâche à part.
-- [ ] **Step 3 :** remplir `distribution.toml`, `theatre script`, puis faire tourner la séance de didascalies sur l'extrait avec un sous-agent neuf qui ne reçoit que le chemin du dossier et « suis `CONSIGNES-didascalies.md` ». Corriger les consignes là où il a hésité ou mal fait.
+- [ ] **Step 3 :** remplir `distribution.toml`, `theatre script`, puis faire soi-même la séance de didascalies sur l'extrait en suivant `CONSIGNES-didascalies.md` à la lettre, sans rien utiliser de ce qu'on sait par ailleurs. Corriger les consignes partout où il a fallu deviner.
 - [ ] **Step 4 :** `theatre epreuve`, relire `epreuve.html`.
 - [ ] **Step 5 : DesignCraft, sur `mise-en-page.txt` de l'extrait.** Document A4 à pages en vis-à-vis désactivées, marges 72 pt, bloc de texte principal ; styles de la maquette ; `file.place` avec `autoflow` ; un `find.change` (`grep: true`) par balise, `^@@NOM@@ (.+)$` → `$1` avec `paraStyle`, et `⟦([^⟧]+)⟧` → `$1` avec `charStyle` (dans un `batch`, `$1` s'écrit `$$1`). Vérifier et noter, par des rendus de pages (`render_page`) :
   1. le numéro de page automatique centré « — 7 — » posé sur la page type, absent de la page de titre ;
