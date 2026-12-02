@@ -205,14 +205,25 @@ L'utilisateur ouvre Claude Code dans le projet et dit à l'IA de suivre le fichi
 
 Décision de l'utilisateur : la mise en page se fait dans **DesignCraft**, piloté par une IA à travers son MCP ; « une IA fait le gros du travail et je retoucherai à la fin ».
 
-**Ce qu'on ne sait pas encore** : le MCP de DesignCraft n'était pas branché pendant la conception, et Claude ne connaît pas l'outil. On ignore donc s'il sait enchaîner un texte long d'une page à l'autre, tenir des styles, numéroter les pages, embarquer une police, exporter un PDF. **Première chose à faire pour cette étape, avant d'écrire les consignes de mise en page : brancher le MCP et regarder ce qu'il offre.** Si DesignCraft ne sait pas enchaîner un texte long, il faudra composer page par page à partir de la forme structurée, et le projet devra peut-être calculer lui-même les coupures de page ; en parler alors à l'utilisateur.
+**Ce qu'un essai a montré** (2026-12-02, MCP de DesignCraft branché, moteur sans fenêtre, une page A4 de répliques inventées) :
+
+- un texte placé dans un bloc **s'enchaîne tout seul** sur les pages suivantes, en ajoutant des pages (`file.place` ou `text.thread` avec `autoflow`) ;
+- les **styles de paragraphe et de caractère** existent (petites capitales, interlettrage, italique, retraits, espacements), et se créent par commande ;
+- un fichier **Markdown est placé tel quel**, avec ses `#` et ses `*` : il n'apporte pas de styles ;
+- en revanche, un **chercher-remplacer par motif** (`find.change` avec `grep` et `paraStyle` / `charStyle`) applique un style à tous les paragraphes qui portent une balise et retire la balise dans le même geste. Une page ainsi composée ressemble de près à la maquette ;
+- l'**export PDF** existe (`file.exportPdf`), ainsi que les pages types (« parents ») pour les éléments répétés ;
+- **EB Garamond n'est pas installée** sur la machine : DesignCraft la remplace par une autre police. Source Serif 4, fournie avec DesignCraft, fonctionne.
+
+**Conséquence pour le projet** : `theatre epreuve` écrit, en plus de l'épreuve, un **fichier texte balisé pour la mise en page** : un paragraphe par ligne, chaque paragraphe précédé d'une balise courte qui dit sa nature (acte, scène, présents, didascalie, nom, réplique…), les indications de jeu entourées d'une marque. L'IA de mise en page le place en un seul texte enchaîné, puis remplace chaque balise par son style. Les balises sont choisies pour ne jamais pouvoir se confondre avec du texte de réplique. *(Format exact : choix du constructeur ; il remplace la « forme structurée » évoquée plus haut si un seul fichier suffit.)*
+
+**Ce qui reste à vérifier pendant la construction**, sur un extrait de plusieurs pages : le numéro de page automatique sur la page type ; le respect réel de « ne pas séparer le nom de sa réplique » (l'attribut est accepté sans erreur, son effet n'a pas été observé) ; le saut de page avant chaque acte ; le temps de composition sur un épisode entier. Si l'un de ces points manque, en parler à l'utilisateur plutôt que de bricoler page par page.
 
 Le projet livre pour cette étape un **second fichier de consignes**, pour l'IA qui tiendra DesignCraft. Elle ne sait rien de cette conversation ; le fichier doit contenir :
 
 - **le but et le ton** (les mêmes que pour les didascalies) ;
 - **l'entrée** : la forme structurée du script produite par `theatre epreuve`, après la relecture de l'utilisateur ; ne jamais retaper ni corriger le texte pendant la mise en page ;
 - **les règles de la maquette** ci-dessous ;
-- **la façon de procéder dans DesignCraft**, écrite une fois ses outils connus : définir les styles d'abord, composer un acte, le vérifier à l'œil (capture d'une page comparée à la maquette), puis dérouler le reste ;
+- **la façon de procéder dans DesignCraft** : créer le document A4 et ses styles, placer le fichier balisé en texte enchaîné, remplacer chaque balise par son style, poser le numéro de page sur la page type, composer d'abord un acte et le vérifier à l'œil (rendu d'une page comparé à la maquette), puis dérouler le reste, enregistrer le document et exporter un PDF ;
 - **la reprise** : un fichier d'avancement (jusqu'où la composition est allée), comme pour les didascalies ;
 - **la fin** : la liste de ce qui reste à retoucher à la main (coupures de page malheureuses, lignes creuses), puis rendre la main.
 
@@ -221,7 +232,7 @@ Le projet livre pour cette étape un **second fichier de consignes**, pour l'IA 
 Maquette choisie par l'utilisateur (fichier `.superpowers/brainstorm/767-1796238410/content/mise-en-page.html`, non versionné : **le copier dans le projet**, à côté des consignes, pour que l'IA de mise en page puisse le regarder).
 
 - **Format** : A4 portrait, marges généreuses.
-- **Caractère** : une garalde à empattements (EB Garamond ou équivalent sous licence libre). Corps de lecture confortable, de l'ordre de 11-12 points.
+- **Caractère** : une garalde à empattements. *(Choix de Claude :)* EB Garamond, police libre que l'utilisateur installe une fois sur la machine (le README dit comment) ; à défaut, Source Serif 4, fournie avec DesignCraft. Les consignes demandent de vérifier qu'aucune police n'est manquante avant de composer. Corps de lecture confortable, de l'ordre de 11-12 points.
 - **Page de titre** : le titre, le sous-titre, la ligne de création et la dédicace si elles sont remplies.
 - **Page « Personnages »** : les rôles en petites capitales avec leur présentation, puis « La scène est à… ».
 - **Acte** : « ACTE PREMIER », « ACTE II »… centré, lettres espacées, **en haut d'une nouvelle page**.
@@ -253,6 +264,6 @@ Maquette choisie par l'utilisateur (fichier `.superpowers/brainstorm/767-1796238
 
 - Les noms des fichiers du dossier de travail et la syntaxe du fichier du script, dans les exigences ci-dessus.
 - Le format de la forme structurée du script, la fabrication de l'épreuve HTML, et la bibliothèque de repérage des plans.
-- La façon de procéder dans DesignCraft, une fois son MCP exploré.
+- Le détail des commandes DesignCraft dans les consignes de mise en page, et les valeurs fines des styles (corps, interlignage, espacements), à régler contre la maquette.
 - Les seuils et heuristiques (répliques, scènes provisoires, segments douteux).
 - Le découpage en modules, dans le style du projet.
