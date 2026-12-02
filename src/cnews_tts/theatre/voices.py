@@ -9,6 +9,8 @@ import warnings
 import wave
 from pathlib import Path
 
+from cnews_tts.theatre.model import Turn
+
 PIPELINE = "pyannote/speaker-diarization-community-1"
 
 
@@ -62,3 +64,18 @@ def diarize(wav: Path, token: str, min_speakers: int | None = None, max_speakers
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     return sorted(turns)
+
+
+def number_voices(raw: list[tuple[float, float, str]], offset: float = 0.0) -> list[Turn]:
+    """Tours de parole avec des voix V01, V02… : V01 parle le plus longtemps ; à égalité, la première à parler.
+
+    Les heures sont décalées de `offset` (heure du début du wav dans la vidéo).
+    """
+    total: dict[str, float] = {}
+    first: dict[str, float] = {}
+    for start, end, label in raw:
+        total[label] = total.get(label, 0.0) + (end - start)
+        first[label] = min(first.get(label, start), start)
+    ranked = sorted(total, key=lambda label: (-total[label], first[label]))
+    names = {label: f"V{k:02d}" for k, label in enumerate(ranked, 1)}
+    return [Turn(round(offset + s, 3), round(offset + e, 3), names[label]) for s, e, label in sorted(raw)]
