@@ -7,7 +7,8 @@ from cnews_tts.theatre.scenes import (detect_cuts, make_sheet, parse_showinfo, p
 
 
 def test_parse_showinfo():
-    err = "[Parsed_showinfo_2 @ 0x1] n:   0 pts:  90 pts_time:12.48 duration...\nbruit\n[Parsed_showinfo_2 @ 0x1] n:1 pts_time:31.2 x"
+    err = ("[Parsed_showinfo_2 @ 0x1] n:   0 pts:  90 pts_time:12.48 duration...\nbruit\n"
+           "[Parsed_showinfo_2 @ 0x1] n:1 pts_time:31.2 x")
     assert parse_showinfo(err) == [12.48, 31.2]
 
 
