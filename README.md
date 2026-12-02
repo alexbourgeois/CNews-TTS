@@ -124,6 +124,84 @@ Limite : si la connexion saute quelques secondes sans couper l'enregistrement, f
 
 **Ne gardez pas `coverage.csv` ni les `.jsonl` ouverts dans Excel** : Excel verrouille les fichiers. La capture ne s'arrête pas pour autant (elle réessaie et le note dans le journal), mais les fichiers audio terminés attendent dans `data/work/` tant que le verrou dure.
 
+## Un épisode en script de théâtre
+
+La commande `theatre` transforme un épisode de fiction (fichier `.mp4`) en **script de théâtre** à imprimer : actes, scènes, liste des personnages, didascalies, répliques mot pour mot. Tout tourne sur la machine, sauf deux séances dans Claude Code (les didascalies, puis la mise en page dans DesignCraft).
+
+### Installation (une fois)
+
+1. **PyTorch avec la carte graphique**, puis les dépendances de la commande :
+
+   ```powershell
+   .\.venv\Scripts\python -m pip install "torch==2.11.0+cu128" "torchaudio==2.11.0+cu128" --index-url https://download.pytorch.org/whl/cu128
+   .\.venv\Scripts\python -m pip install -e ".[dev,theatre]"
+   ```
+
+   L'ordre compte : installé sans la première ligne, pip choisit un PyTorch qui ignore la carte graphique.
+
+2. **Jeton Hugging Face** (la séparation des voix utilise le modèle gratuit `pyannote/speaker-diarization-community-1`) :
+   1. créer un compte gratuit sur <https://huggingface.co> ;
+   2. ouvrir <https://huggingface.co/pyannote/speaker-diarization-community-1> et accepter les conditions d'utilisation (petit formulaire en haut de la page) ;
+   3. créer un jeton de type « Read » sur <https://huggingface.co/settings/tokens> ;
+   4. l'enregistrer pour Windows, dans PowerShell, puis rouvrir le terminal :
+
+      ```powershell
+      [Environment]::SetEnvironmentVariable("HF_TOKEN", "hf_votre_jeton", "User")
+      ```
+
+   Le jeton n'est écrit dans aucun fichier du projet. Le modèle se télécharge au premier lancement.
+
+3. **Police EB Garamond** pour la mise en page : télécharger la famille sur <https://fonts.google.com/specimen/EB+Garamond> (bouton « Get font », puis « Download all »), ouvrir le `.zip`, sélectionner les fichiers `.ttf` du dossier `static`, clic droit → « Installer pour tous les utilisateurs ». À défaut, la mise en page se rabat sur Source Serif 4, fournie avec DesignCraft.
+
+### Les six étapes
+
+1. **Préparation** (un bon moment pour un épisode entier ; la progression s'affiche) :
+
+   ```powershell
+   .\.venv\Scripts\python -m cnews_tts theatre prepare "D:\videos\episode1.mp4"
+   ```
+
+   Le travail va dans `data\theatre\episode1\`. Si la vidéo a plusieurs pistes son, la commande les liste et demande `--piste N` (prendre la piste française, pas l'audiodescription). `--debut 00:05:00 --fin 00:15:00` ne traite qu'un extrait, utile pour un essai ; les heures affichées partout comptent toujours depuis le début du fichier. Une relance reprend là où le travail s'était arrêté ; `--refaire` recalcule tout (la distribution et le script sont gardés).
+
+2. **Distribution des rôles** : ouvrir `distribution.html` (double-clic), écouter chaque voix, puis écrire les noms dans `distribution.toml` : `V01 = "MARIE"`. Le même nom pour deux voix les fusionne ; `"-"` écarte une voix (télévision dans le décor, chanson) ; une voix laissée à `""` reste sous son numéro, à régler plus tard. Si deux personnages se retrouvent sous la même voix, relancer `prepare` avec `--voix-min N` (ou `--voix-max N` s'il y a trop de voix) : seule la séparation des voix est refaite.
+
+   ```powershell
+   .\.venv\Scripts\python -m cnews_tts theatre script episode1
+   ```
+
+   écrit `script.txt`. Il n'est jamais écrasé ensuite, sauf avec `--force` (les corrections seraient perdues).
+
+3. **Séance de didascalies** : ouvrir Claude Code dans le projet et lui dire « Suis les consignes de `data\theatre\episode1\CONSIGNES-didascalies.md` ». Il découpe en actes et en scènes, écrit les didascalies et la page des personnages, et note dans `doutes.md` ce qu'il n'a pas pu trancher.
+
+4. **Relecture** : corriger `script.txt` à la main (un paragraphe par ligne, `NOM: texte`). Pour vérifier et relire confortablement :
+
+   ```powershell
+   .\.venv\Scripts\python -m cnews_tts theatre epreuve episode1
+   ```
+
+   signale une ligne mal formée (avec son numéro) et écrit `epreuve.html` : la pièce numérotée comme à l'impression, avec en marge l'heure de chaque scène, la voix d'origine de chaque réplique et les répliques douteuses. Elle écrit aussi `mise-en-page.txt`, l'entrée de l'étape suivante. À relancer après chaque correction.
+
+5. **Mise en page** : ouvrir Claude Code avec le MCP de DesignCraft branché et lui dire « Suis les consignes de `data\theatre\episode1\CONSIGNES-mise-en-page.md` ». Il compose les pages en A4 d'après `maquette.html` ; retoucher ensuite à la main dans DesignCraft.
+
+6. **Impression** depuis DesignCraft (ou depuis le PDF exporté).
+
+### Réglages `[theatre]` de `config.toml`
+
+| Clé | Rôle |
+|---|---|
+| `max_gap_s` | Silence (s) après une fin de phrase qui coupe une réplique en deux (2,0) |
+| `scene_silence_s` | Silence de dialogue (s) où un changement de plan peut ouvrir une scène provisoire (4,0) |
+| `min_scene_s` | Durée minimale (s) d'une scène provisoire (20) |
+| `sheet_frames` | Vignettes par planche-contact (6) |
+| `doubt_logprob` / `doubt_compression` / `doubt_no_speech` | Seuils qui marquent une réplique « douteuse » pour le relecteur (-1,0 / 2,4 / 0,6) |
+
+### Ce qu'il faut attendre
+
+- Les voix proches (enfants, deux personnages du même âge) seront parfois confondues, et la musique gêne la séparation. La relecture est une étape normale, pas un rattrapage.
+- Les noms propres sont souvent mal orthographiés par Whisper.
+- Les didascalies viennent d'images fixes : les lieux et les présents sortent bien, les mouvements beaucoup moins.
+- Les phrases que Whisper invente sur la musique sont en partie écartées ; ce qui reste douteux est marqué dans l'épreuve, jamais imprimé en silence.
+
 ## Les transcriptions
 
 Un fichier par jour : `data/transcripts/AAAA-MM-JJ.jsonl`, une ligne JSON par phrase.
@@ -182,6 +260,7 @@ data/
   coverage.csv         intervalles enregistrés
   voices/              voix de live --speak
   logs/                capture.log, transcribe.log, ffmpeg.log
+  theatre/<épisode>/   commande theatre : son, transcription, images, distribution, script
 ```
 
 ## Dépannage

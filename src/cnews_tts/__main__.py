@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from cnews_tts.config import load_config
 from cnews_tts.coverage import coverage_report
+from cnews_tts.theatre import cli as theatre_cli
 
 log = logging.getLogger("cnews_tts")
 
@@ -60,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_cov = sub.add_parser("coverage", parents=[common], help="afficher les périodes enregistrées et les trous")
     p_cov.add_argument("--since", help="date de début AAAA-MM-JJ (heure locale)")
+    theatre_cli.add_parser(sub, common)
 
     args = parser.parse_args(argv)
     try:
@@ -112,6 +114,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.since:
             since = datetime.fromisoformat(args.since).replace(tzinfo=ZoneInfo(cfg.timezone))
         print(coverage_report(cfg.coverage_csv, cfg.timezone, since))
+    elif args.command == "theatre":
+        _setup_logging(cfg.theatre_dir / "logs" / "theatre.log", console=False)
+        try:
+            return theatre_cli.run(args, cfg)
+        except KeyboardInterrupt:
+            log.info("Arrêt demandé : theatre interrompu (la relance reprend là où le travail s'est arrêté).")
+            return 1
     return 0
 
 

@@ -86,3 +86,45 @@ def solid_jpg(folder: Path, i: int, size: tuple[int, int]) -> Path:
     out = folder / f"img{i}.jpg"
     Image.new("RGB", size, (40 * i % 256, 90, 200 - 30 * i % 200)).save(out)
     return out
+
+
+# Deux segments de mots inventés, entre 0 et 30 s du wav.
+SEGS = [seg(" Bonjour Marie, tu vas bien ?", [(1.0, 1.5, " Bonjour"), (1.5, 2.0, " Marie,"), (2.0, 2.3, " tu"),
+                                              (2.3, 2.6, " vas"), (2.6, 3.0, " bien ?")]),
+        seg(" Oui, je reste pas longtemps.", [(16.0, 16.4, " Oui,"), (16.4, 16.7, " je"), (16.7, 17.1, " reste"),
+                                              (17.1, 17.4, " pas"), (17.4, 18.2, " longtemps.")],
+            avg_logprob=-1.3)]
+
+
+class FakeDiarizer:
+    """Faux séparateur de voix : rend toujours les mêmes tours (heures du wav) et note ses appels."""
+
+    def __init__(self, turns):
+        self.turns, self.calls = list(turns), []
+
+    def __call__(self, wav, token="", min_speakers=None, max_speakers=None):
+        self.calls.append({"wav": wav, "token": token, "min_speakers": min_speakers, "max_speakers": max_speakers})
+        return list(self.turns)
+
+
+@pytest.fixture
+def config_file(tmp_path):
+    """Copie de config.toml : ses chemins étant relatifs à son dossier, les données vont sous tmp_path / "data"."""
+    path = tmp_path / "config.toml"
+    path.write_text((REPO / "config.toml").read_text(encoding="utf-8"), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def prepared(config_file, tmp_path):
+    """Dossier de travail préparé par run_prepare avec les faux, distribution remplie."""
+    from cnews_tts.theatre.prepare import run_prepare
+    from cnews_tts.theatre.workdir import Workdir
+
+    cfg = load_config(config_file)
+    video = make_video(tmp_path, seconds=30, audio_tracks=1)
+    diar = FakeDiarizer([(0.0, 15.0, "A"), (15.0, 30.0, "B")])
+    assert run_prepare(cfg, video, model=FakeModel(SEGS), diarizer=diar, out=lambda s: None) == 0
+    w = Workdir.for_video(cfg.theatre_dir, video)
+    w.casting_toml.write_text('[voix]\nV01 = "MARIE"\nV02 = "PAUL"\n', encoding="utf-8")
+    return w
