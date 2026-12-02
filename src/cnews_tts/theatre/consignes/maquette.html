@@ -1,132 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette A — Classique</title>
 <style>
-  .pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 28px; align-items: start; }
-  .choix { cursor: pointer; border-radius: 8px; padding: 10px; border: 2px solid transparent; }
-  .choix.selected { border-color: #3b82f6; background: rgba(59,130,246,.08); }
-  .choix h3 { margin: 0 0 2px; }
-  .choix .desc { margin: 0 0 10px; font-size: 13px; opacity: .8; }
-  .a4 { container-type: inline-size; aspect-ratio: 210 / 297; background: #fdfcf8; color: #1b1b1b;
-        box-shadow: 0 2px 14px rgba(0,0,0,.35); overflow: hidden; position: relative; }
-  .a4 .in { position: absolute; inset: 0; font-size: 1.9cqw; line-height: 1.45; }
+  body { background: #e8e6e1; margin: 0; padding: 2em; font-family: Georgia, serif; color: #222; }
+  .note { max-width: 640px; margin: 0 auto 1.5em; font-size: 14px; line-height: 1.5; }
+  .a4 { container-type: inline-size; aspect-ratio: 210 / 297; width: 640px; margin: 0 auto; background: #fdfcf8;
+        color: #1b1b1b; box-shadow: 0 2px 14px rgba(0,0,0,.35); overflow: hidden; position: relative; }
+  .a4 .in { position: absolute; inset: 0; line-height: 1.45; padding: 11cqw 13cqw;
+            font-family: "EB Garamond", Garamond, "Times New Roman", serif; font-size: 2.1cqw; }
   .a4 p { margin: 0; color: #1b1b1b; }
   .folio { position: absolute; bottom: 4cqw; left: 0; right: 0; text-align: center; font-size: 1.6cqw; color: #666; }
-
-  /* A — classique */
-  .A .in { padding: 11cqw 13cqw; font-family: "EB Garamond", Garamond, "Times New Roman", serif; font-size: 2.1cqw; }
-  .A .acte { text-align: center; letter-spacing: .25em; font-size: 2.6cqw; margin-bottom: 1cqw; }
-  .A .scene { text-align: center; font-variant: small-caps; letter-spacing: .12em; margin-bottom: .6cqw; }
-  .A .presents { text-align: center; font-variant: small-caps; font-size: 1.8cqw; color: #444; margin-bottom: 3cqw; }
-  .A .dida { font-style: italic; text-align: center; margin: 0 6cqw 3cqw; color: #333; }
-  .A .nom { text-align: center; font-variant: small-caps; letter-spacing: .1em; margin-top: 2.2cqw; }
-  .A .rep { text-align: justify; }
-  .A .jeu { font-style: italic; color: #333; }
-
-  /* B — moderne */
-  .B .in { padding: 9cqw 10cqw 9cqw 12cqw; font-family: "Source Serif 4", Georgia, serif; font-size: 1.95cqw; }
-  .B .tete { display: flex; justify-content: space-between; font-family: Helvetica, Arial, sans-serif;
-             font-size: 1.4cqw; letter-spacing: .14em; text-transform: uppercase; color: #777;
-             border-bottom: .15cqw solid #bbb; padding-bottom: 1cqw; margin-bottom: 4cqw; }
-  .B .num { font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: 5cqw; line-height: 1; color: #b3261e; }
-  .B .lieu { font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: 2.2cqw; margin: .6cqw 0 2.4cqw; }
-  .B .dida { font-style: italic; color: #555; margin: 0 0 2.4cqw; border-left: .4cqw solid #b3261e; padding-left: 1.6cqw; }
-  .B .rep { margin-bottom: 1.1cqw; padding-left: 3cqw; text-indent: -3cqw; }
-  .B .nom { font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: 1.55cqw; letter-spacing: .08em; }
-  .B .jeu { font-style: italic; color: #555; }
-
-  /* C — manuscrit */
-  .C .in { padding: 10cqw 9cqw 10cqw 14cqw; font-family: "Courier Prime", "Courier New", Courier, monospace; font-size: 1.75cqw; line-height: 1.4; }
-  .C .slug { font-weight: 700; text-transform: uppercase; margin-bottom: 2cqw; }
-  .C .dida { margin-bottom: 2cqw; }
-  .C .nom { margin: 1.8cqw 0 0 24cqw; text-transform: uppercase; }
-  .C .jeu { margin-left: 18cqw; }
-  .C .rep { margin: 0 14cqw 0 11cqw; }
-  .C .pg { position: absolute; top: 5cqw; right: 9cqw; font-size: 1.6cqw; }
+  .acte { text-align: center; letter-spacing: .25em; font-size: 2.6cqw; margin-bottom: 1cqw; }
+  .scene { text-align: center; font-variant: small-caps; letter-spacing: .12em; margin-bottom: .6cqw; }
+  .presents { text-align: center; font-variant: small-caps; font-size: 1.8cqw; color: #444; margin-bottom: 3cqw; }
+  .dida { font-style: italic; text-align: center; margin: 0 6cqw 3cqw; color: #333; }
+  .nom { text-align: center; font-variant: small-caps; letter-spacing: .1em; margin-top: 2.2cqw; }
+  .rep { text-align: justify; }
+  .jeu { font-style: italic; color: #333; }
 </style>
-
-<h2>Quelle page pour le script imprimé ?</h2>
-<p class="subtitle">Trois mises en page A4. Les répliques sont inventées pour la maquette, les noms aussi. Cliquez sur celle que vous préférez, ou dites-moi ce que vous prendriez dans chacune.</p>
-
-<div class="pages">
-
-  <div class="choix" data-choice="A-classique" onclick="toggleSelect(this)">
-    <h3>A — Classique</h3>
-    <p class="desc">Comme une édition de théâtre : actes et scènes, noms centrés, didascalies en italique. Le plus « bel objet ».</p>
-    <div class="a4 A"><div class="in">
-      <p class="acte">ACTE PREMIER</p>
-      <p class="scene">Scène 1</p>
-      <p class="presents">Marie, Paul, puis Léa</p>
-      <p class="dida">La cuisine, le soir. Une table mise pour quatre. Marie essuie un verre déjà sec.</p>
-      <p class="nom">Marie</p>
-      <p class="rep">Ils ont dit sept heures. Il est sept heures vingt.</p>
-      <p class="nom">Paul</p>
-      <p class="rep"><span class="jeu">(sans lever les yeux du journal)</span> Ils ont dit « vers » sept heures.</p>
-      <p class="nom">Marie</p>
-      <p class="rep">Tu as monté le lit, au moins ?</p>
-      <p class="nom">Paul</p>
-      <p class="rep">Le lit, l'étagère, et la lampe qui ne marchait pas. Elle marche.</p>
-      <p class="dida" style="margin-top:2.4cqw;margin-bottom:0">On sonne. Ils se regardent. Marie pose le verre.</p>
-      <p class="nom">Marie</p>
-      <p class="rep">Vas-y, toi. Non. J'y vais.</p>
-      <p class="dida" style="margin-top:2.4cqw;margin-bottom:0">Entre Léa, un sac de sport serré contre elle.</p>
-      <p class="nom">Léa</p>
-      <p class="rep">Je reste pas longtemps, de toute façon.</p>
-      <p class="nom">Paul</p>
-      <p class="rep"><span class="jeu">(pliant enfin le journal)</span> Alors on dîne vite.</p>
-      <p class="folio">— 7 —</p>
-    </div></div>
-  </div>
-
-  <div class="choix" data-choice="B-moderne" onclick="toggleSelect(this)">
-    <h3>B — Moderne</h3>
-    <p class="desc">Édition contemporaine : scènes numérotées avec leur lieu, nom et réplique sur la même ligne. Plus dense, moins de pages.</p>
-    <div class="a4 B"><div class="in">
-      <div class="tete"><span>Famille d'accueil</span><span>Épisode 1</span></div>
-      <p class="num">1</p>
-      <p class="lieu">La cuisine — le soir</p>
-      <p class="dida">Une table mise pour quatre. Marie essuie un verre déjà sec. Paul lit le journal.</p>
-      <p class="rep"><span class="nom">MARIE.</span> — Ils ont dit sept heures. Il est sept heures vingt.</p>
-      <p class="rep"><span class="nom">PAUL</span> <span class="jeu">(sans lever les yeux)</span><span class="nom">.</span> — Ils ont dit « vers » sept heures.</p>
-      <p class="rep"><span class="nom">MARIE.</span> — Tu as monté le lit, au moins ?</p>
-      <p class="rep"><span class="nom">PAUL.</span> — Le lit, l'étagère, et la lampe qui ne marchait pas. Elle marche.</p>
-      <p class="dida" style="margin-top:2cqw">On sonne. Ils se regardent.</p>
-      <p class="rep"><span class="nom">MARIE.</span> — Vas-y, toi. Non. J'y vais.</p>
-      <p class="dida" style="margin-top:2cqw">Entre Léa, un sac de sport serré contre elle.</p>
-      <p class="rep"><span class="nom">LÉA.</span> — Je reste pas longtemps, de toute façon.</p>
-      <p class="rep"><span class="nom">PAUL</span> <span class="jeu">(pliant enfin le journal)</span><span class="nom">.</span> — Alors on dîne vite.</p>
-      <p class="num" style="margin-top:4cqw">2</p>
-      <p class="lieu">La chambre du haut — plus tard</p>
-      <p class="dida">Une lampe allumée. Léa n'a pas défait son sac.</p>
-      <p class="rep"><span class="nom">MARIE.</span> — La salle de bain est au bout du couloir.</p>
-      <p class="rep"><span class="nom">LÉA.</span> — Je sais lire les portes.</p>
-      <p class="folio">7</p>
-    </div></div>
-  </div>
-
-  <div class="choix" data-choice="C-manuscrit" onclick="toggleSelect(this)">
-    <h3>C — Manuscrit de tournage</h3>
-    <p class="desc">Façon scénario tapé à la machine : en-têtes de scène, noms et répliques en colonne, grande marge pour annoter. Clin d'œil à l'origine télé.</p>
-    <div class="a4 C"><div class="in">
-      <p class="pg">7.</p>
-      <p class="slug">1. INT. CUISINE — SOIR</p>
-      <p class="dida">Une table mise pour quatre. MARIE essuie un verre déjà sec. PAUL lit le journal.</p>
-      <p class="nom">Marie</p>
-      <p class="rep">Ils ont dit sept heures. Il est sept heures vingt.</p>
-      <p class="nom">Paul</p>
-      <p class="jeu">(sans lever les yeux)</p>
-      <p class="rep">Ils ont dit « vers » sept heures.</p>
-      <p class="nom">Marie</p>
-      <p class="rep">Tu as monté le lit, au moins ?</p>
-      <p class="nom">Paul</p>
-      <p class="rep">Le lit, l'étagère, et la lampe qui ne marchait pas. Elle marche.</p>
-      <p class="dida" style="margin-top:2cqw">On sonne. Ils se regardent.</p>
-      <p class="nom">Marie</p>
-      <p class="rep">Vas-y, toi. Non. J'y vais.</p>
-      <p class="dida" style="margin-top:2cqw">Entre LÉA, un sac de sport serré contre elle.</p>
-      <p class="nom">Léa</p>
-      <p class="rep">Je reste pas longtemps, de toute façon.</p>
-      <p class="nom">Paul</p>
-      <p class="jeu">(pliant enfin le journal)</p>
-      <p class="rep">Alors on dîne vite.</p>
-    </div></div>
-  </div>
-
-</div>
+</head>
+<body>
+<p class="note">Maquette choisie pour l'impression (A — Classique), page A4 de répliques inventées. La mise en page
+dans DesignCraft doit s'en approcher : acte en haut de page, lettres espacées ; scène en petites capitales ;
+présents en petites capitales plus petites ; didascalie en italique, centrée, plus étroite ; nom centré en
+petites capitales ; réplique justifiée ; indication de jeu en italique entre parenthèses ; numéro de page
+« — 7 — » centré en bas.</p>
+<div class="a4"><div class="in">
+  <p class="acte">ACTE PREMIER</p>
+  <p class="scene">Scène 1</p>
+  <p class="presents">Marie, Paul, puis Léa</p>
+  <p class="dida">La cuisine, le soir. Une table mise pour quatre. Marie essuie un verre déjà sec.</p>
+  <p class="nom">Marie</p>
+  <p class="rep">Ils ont dit sept heures. Il est sept heures vingt.</p>
+  <p class="nom">Paul</p>
+  <p class="rep"><span class="jeu">(sans lever les yeux du journal)</span> Ils ont dit « vers » sept heures.</p>
+  <p class="nom">Marie</p>
+  <p class="rep">Tu as monté le lit, au moins ?</p>
+  <p class="nom">Paul</p>
+  <p class="rep">Le lit, l'étagère, et la lampe qui ne marchait pas. Elle marche.</p>
+  <p class="dida" style="margin-top:2.4cqw;margin-bottom:0">On sonne. Ils se regardent. Marie pose le verre.</p>
+  <p class="nom">Marie</p>
+  <p class="rep">Vas-y, toi. Non. J'y vais.</p>
+  <p class="dida" style="margin-top:2.4cqw;margin-bottom:0">Entre Léa, un sac de sport serré contre elle.</p>
+  <p class="nom">Léa</p>
+  <p class="rep">Je reste pas longtemps, de toute façon.</p>
+  <p class="nom">Paul</p>
+  <p class="rep"><span class="jeu">(pliant enfin le journal)</span> Alors on dîne vite.</p>
+  <p class="folio">— 7 —</p>
+</div></div>
+</body>
+</html>
