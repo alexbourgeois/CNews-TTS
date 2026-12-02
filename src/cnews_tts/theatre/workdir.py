@@ -17,7 +17,8 @@ class Workdir:
         """Dossier existant ; sinon FileNotFoundError qui liste les dossiers disponibles."""
         root = Path(theatre_dir) / name
         if not root.is_dir():
-            known = sorted(p.name for p in Path(theatre_dir).iterdir() if p.is_dir()) if Path(theatre_dir).is_dir() else []
+            parent = Path(theatre_dir)
+            known = sorted(p.name for p in parent.iterdir() if p.is_dir()) if parent.is_dir() else []
             listed = ", ".join(known) if known else "aucun (lancez d'abord « theatre prepare »)"
             raise FileNotFoundError(f"dossier de travail introuvable : {root} ; dossiers existants : {listed}")
         return cls(root)
