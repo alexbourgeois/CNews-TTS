@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from cnews_tts.config import load_config
+from cnews_tts.config import TheatreSettings, load_config
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -26,6 +26,19 @@ def test_load_repo_config():
     assert cfg.voices_dir == REPO / "data" / "voices"
     assert cfg.window_lifetime_s > 0  # réglage libre de l'utilisateur
     assert cfg.game_port == 8000
+
+
+def test_theatre_settings_default_and_override(tmp_path):
+    cfg = load_config(REPO / "config.toml")
+    assert cfg.theatre.max_gap_s == 2.0 and cfg.theatre.sheet_frames == 6
+    assert cfg.theatre_dir == REPO / "data" / "theatre"
+    text = (REPO / "config.toml").read_text(encoding="utf-8")
+    without = text.split("[theatre]")[0]
+    (tmp_path / "config.toml").write_text(without, encoding="utf-8")
+    assert load_config(tmp_path / "config.toml").theatre == TheatreSettings()
+    (tmp_path / "config.toml").write_text(without + "\n[theatre]\nmax_gap_s = 3.5\n", encoding="utf-8")
+    theatre = load_config(tmp_path / "config.toml").theatre
+    assert theatre.max_gap_s == 3.5 and theatre.min_scene_s == TheatreSettings().min_scene_s
 
 
 def test_alert_sound_is_relative_to_config(tmp_path):

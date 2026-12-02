@@ -61,3 +61,13 @@ lifetime_s = 100
 [game]
 # « live --game » : port du serveur web ; les joueurs ouvrent http://<adresse de ce PC>:<port> sur le même réseau.
 port = 8000
+
+[theatre]
+# Commande « theatre » (un épisode en script de théâtre). Toutes les lignes sont facultatives.
+max_gap_s = 2.0               # silence (s) après une fin de phrase qui coupe une réplique en deux
+scene_silence_s = 4.0         # silence de dialogue (s) où un changement de plan peut ouvrir une nouvelle scène
+min_scene_s = 20.0            # durée minimale (s) d'une scène provisoire
+sheet_frames = 6              # vignettes par planche-contact
+doubt_logprob = -1.0          # réplique marquée douteuse si la confiance de Whisper (avg_logprob) est plus basse…
+doubt_compression = 2.4       # … ou si le texte se répète trop (compression_ratio plus haut)…
+doubt_no_speech = 0.6         # … ou si Whisper croit plutôt entendre autre chose que de la parole (no_speech_prob)

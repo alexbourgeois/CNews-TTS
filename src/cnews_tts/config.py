@@ -1,8 +1,27 @@
 """Lecture de config.toml."""
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class TheatreSettings:
+    """Réglages de la commande theatre (section [theatre] de config.toml, facultative)."""
+
+    max_gap_s: float = 2.0  # silence après une fin de phrase qui coupe une réplique
+    scene_silence_s: float = 4.0  # silence de dialogue où un changement de plan peut ouvrir une scène
+    min_scene_s: float = 20.0  # durée minimale d'une scène provisoire
+    sheet_frames: int = 6  # vignettes par planche-contact
+    doubt_logprob: float = -1.0  # segment douteux si avg_logprob est en dessous
+    doubt_compression: float = 2.4  # … ou si compression_ratio est au-dessus
+    doubt_no_speech: float = 0.6  # … ou si no_speech_prob est au-dessus
+
+
+def _theatre_settings(raw: dict) -> TheatreSettings:
+    defaults = TheatreSettings()
+    values = {f.name: type(getattr(defaults, f.name))(raw[f.name]) for f in fields(TheatreSettings) if f.name in raw}
+    return TheatreSettings(**values)
 
 
 @dataclass(frozen=True)
@@ -27,6 +46,12 @@ class Config:
     speech_voice: str = "fr_FR-siwis-medium"
     window_lifetime_s: float = 10.0
     game_port: int = 8000
+    theatre: TheatreSettings = field(default_factory=TheatreSettings)
+
+    @property
+    def theatre_dir(self) -> Path:
+        """Dossiers de travail de la commande theatre, un par vidéo."""
+        return self.voices_dir.parent / "theatre"
 
     @property
     def work_dir(self) -> Path:
@@ -82,4 +107,5 @@ def load_config(path: Path, source: str | None = None) -> Config:
         speech_voice=raw.get("speech", {}).get("voice", "fr_FR-siwis-medium"),
         window_lifetime_s=float(raw.get("window", {}).get("lifetime_s", 10)),
         game_port=int(raw.get("game", {}).get("port", 8000)),
+        theatre=_theatre_settings(raw.get("theatre", {})),
     )
