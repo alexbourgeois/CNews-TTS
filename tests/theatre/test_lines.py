@@ -26,7 +26,7 @@ def test_build_lines():
     lines = build_lines(words, T, scene_starts=[0.0, 14.0])
     assert [(l.voice, l.text, l.doubtful) for l in lines] == [
         ("V01", "Tu viens ?", False), ("V02", "Oui.", False),
-        ("V01", "Bien. On y va.", True),      # l'écart de 3 s après « On » ne coupe pas : « On » ne finit pas une phrase
+        ("V01", "Bien. On y va.", True),      # l'écart de 3 s après « On » ne coupe pas : pas une fin de phrase
         ("V01", "Allez.", False)]             # écart de 1,3 s seulement : c'est la nouvelle scène à 14,0 qui coupe
     assert (lines[2].start, lines[2].end) == (8.5, 12.9)
     assert build_lines([], T, [0.0]) == []
