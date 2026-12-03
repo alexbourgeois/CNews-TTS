@@ -99,6 +99,9 @@ MARIE: Ajoutée à la main.
 
 - ne supprimez ni ne modifiez jamais un repère `[HH:MM:SS]` ou `{V03}` ;
 - une réplique coupée en deux garde son repère `{…}` sur les deux moitiés ;
+- deux répliques réunies en une (§ 7) prennent les deux repères réunis : `{V01}` et `{V03}` donnent `{V01+V03}`
+  (chaque voix une seule fois ; `{V01}` et `{V01}` donnent `{V01}`) ; si l'une était douteuse, le `?` reste :
+  `{V01+V03 ?}` ;
 - une réplique réattribuée à un autre personnage garde son repère de voix d'origine (`PAUL: … {V03}` même si `V03`
   est la voix de Marie) : c'est ainsi que le relecteur retrouve vos corrections.
 
@@ -183,7 +186,22 @@ longtemps » ne devient pas « je ne reste pas longtemps »). Retouches autoris�
 - la **réattribution** d'une réplique à un autre personnage, quand les images et le fil du dialogue rendent
   l'erreur de voix évidente (le repère de voix d'origine reste, § 3) ;
 - le **découpage d'une réplique en deux** quand deux personnages ont été confondus (le repère va sur les deux
-  moitiés).
+  moitiés) ;
+- la **réunion** d'un bout de phrase avec la réplique dont il est la suite : la transcription coupe parfois une
+  phrase au mauvais endroit (`MARIE: Moi non plus, j'aime pas trop {V01}` suivi de `DANIEL: ça. Oui, alors… {V03}`).
+  Coupez le bout (`ça.`) de sa réplique, puis réunissez-le à la réplique qu'il termine :
+  `MARIE: Moi non plus, j'aime pas trop ça. {V01+V03}` (repères réunis, § 3). Deux répliques qui se suivent, du
+  même personnage et dans la même scène, peuvent de même être réunies en une.
+
+**Une même voix pour plusieurs personnages.** La séparation automatique des voix confond souvent des voix proches :
+un numéro de voix peut couvrir deux ou trois personnages (une mère et sa fille, deux enfants). Fiez-vous aux images
+et au fil du dialogue : une réplique dont le personnage n'est manifestement pas dans la scène est à réattribuer.
+
+**Un personnage absent de la distribution.** Une réplique peut revenir à un personnage qui n'a pas de nom dans
+`distribution.toml`. Nommez-le par le nom qu'on lui donne dans le dialogue (« Tante Jeanne » → `JEANNE`), sinon
+par ce que l'on voit, en capitales et sans rien inventer (`LE GARÇON`, `LA MÈRE DE ROMANE` si elle est présentée
+ainsi). Ajoutez-le à la page des personnages et signalez-le dans `doutes.md`, pour que l'utilisateur choisisse le
+nom définitif. Un personnage qu'on ne peut pas reconnaître du tout garde la réplique où elle est, avec un doute.
 
 Ne supprimez aucune réplique, n'en ajoutez aucune, ne reformulez rien.
 
