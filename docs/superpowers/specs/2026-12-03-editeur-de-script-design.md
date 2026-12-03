@@ -35,10 +35,16 @@ montre les deux menus ouverts en même temps pour l'exemple, un seul s'ouvre à 
 | `Tab` / `Maj` + `Tab` | réplique suivante / précédente (la vidéo suit) |
 | flèches seules, frappe au clavier | déplacement et modification du texte de la réplique, comme dans un traitement de texte |
 | `Ctrl` + `F` | la recherche du navigateur (rien à construire) |
-| clic sur un nom | menu de tous les personnages : choisir change qui dit la réplique ; bouton **Supprimer** : la réplique rejoint celle d'avant (son texte s'ajoute à la fin de la réplique précédente) |
+| clic sur un nom | menu des personnages, **les présents de la scène d'abord**, puis, sous un filet, tous les autres : choisir change qui dit la réplique ; bouton **Supprimer** : la réplique rejoint celle d'avant (son texte s'ajoute à la fin de la réplique précédente) |
 | clic droit dans le texte d'une réplique | coupe la réplique à cet endroit et ouvre le menu des personnages pour choisir qui dit la suite |
 
 `Espace` seul tape une espace (le texte est éditable) : c'est pourquoi la lecture est sur `Ctrl` + `Espace`.
+
+**Tout se modifie** : le texte et le personnage des répliques, mais aussi les didascalies, les présents, les scènes,
+les actes et la page des personnages.
+
+**Les présents pilotent le menu** : changer la ligne des présents au début d'une scène met à jour le menu des
+personnages de cette scène (les présents d'abord).
 
 **Ce qui n'est pas demandé :**
 
@@ -52,13 +58,15 @@ montre les deux menus ouverts en même temps pour l'exemple, un seul s'ouvre à 
 **Buts**
 
 - Corriger qui parle, couper et recoller des répliques, corriger le texte, en voyant et en entendant la scène.
+- Reprendre aussi ce qu'a fait la séance de didascalies : didascalies, présents, découpage en scènes et en actes,
+  page des personnages.
 - Ne jamais avoir à connaître la syntaxe de `script.txt`.
 - Retrouver le bon endroit de la vidéo d'un clic.
 
 **Non-buts**
 
-- Remplacer la séance de didascalies : écrire ou réorganiser didascalies, présents, scènes et actes (voir « Mes
-  choix »).
+- Remplacer la séance de didascalies : l'éditeur sert à corriger et à compléter, pas à écrire toute la mise en
+  scène d'un épisode.
 - La mise en page finale : elle reste dans DesignCraft.
 - Un usage à plusieurs, à distance, ou sur un autre appareil que la machine qui a les fichiers.
 
@@ -103,12 +111,24 @@ montre les deux menus ouverts en même temps pour l'exemple, un seul s'ouvre à 
   quitte la réplique ou après une courte pause. Un indicateur discret dit « enregistré ». Sans annulation, une copie
   `script.txt.avant-edition` est faite une fois, à l'ouverture de l'éditeur, pour pouvoir revenir en arrière en cas
   de malheur.
-- **Ce qui se modifie** : le texte des répliques et le personnage qui parle (changer, couper, réunir). Les
-  didascalies, les présents, les titres d'actes et de scènes, la page des personnages et l'en-tête s'affichent mais
-  ne se modifient pas dans l'éditeur ; ils restent intacts dans le fichier.
-- **Les personnages du menu** : tous les noms de la page des personnages et tous ceux qui parlent déjà dans la pièce,
-  sans doublon. On n'ajoute pas de nouveau personnage depuis l'éditeur (on l'ajoute dans `script.txt` ou on le
-  demande à la séance de didascalies).
+- **Les textes** (didascalies, présents, page des personnages, lieu, titre, sous-titre, création, dédicace) se
+  corrigent en tapant directement dedans, comme les répliques.
+- **Le clic droit** propose, en plus de « couper la réplique ici » : « insérer une didascalie ici », « nouvelle
+  scène ici », « nouvel acte ici ». Une nouvelle scène commence à l'endroit cliqué (la réplique est coupée si le
+  clic tombe en son milieu) ; elle reçoit le repère d'heure de sa première réplique, une ligne de présents vide à
+  remplir, et rien d'autre.
+- **Un clic sur le titre d'une scène ou d'un acte** propose « Supprimer » : la scène rejoint celle d'avant (ses
+  présents et sa didascalie d'ouverture deviennent une didascalie à cet endroit, pour ne rien perdre), l'acte
+  rejoint l'acte d'avant. Grisé sur la première scène de la pièce et le premier acte.
+- **Une didascalie** se supprime par un bouton qui apparaît quand le curseur est dedans.
+- **La numérotation** des actes et des scènes se refait toute seule à l'écran, comme à l'impression.
+- **Les personnages du menu** : les présents de la scène d'abord, dans leur ordre ; puis, sous un filet, tous les
+  autres noms (page des personnages et répliques de la pièce), sans doublon, dans l'ordre de la page des
+  personnages. Un nom des présents est reconnu en le comparant aux personnages connus, sans tenir compte des
+  majuscules (« la mère de Romane » ↔ `LA MÈRE DE ROMANE`) ; la ligne des présents se découpe aux virgules, à
+  « puis » et à « et ».
+- **Un nouveau personnage** se crée en écrivant son nom dans les présents d'une scène (il apparaît alors dans le
+  menu, en capitales) ou dans la page des personnages. Il n'est pas ajouté d'office à la page des personnages.
 - **Les indications de jeu** `NOM (jeu): …` s'affichent en italique à côté du nom et sont gardées telles quelles ;
   elles suivent la réplique (après une coupe, elles restent sur la première moitié).
 - **Supprimer** n'est possible que si l'élément juste au-dessus, dans la même scène, est une réplique : sur la
@@ -143,6 +163,7 @@ montre les deux menus ouverts en même temps pour l'exemple, un seul s'ouvre à 
     scène ; jamais d'erreur.
   Rien n'est ajouté à `script.txt` pour cela, sauf si le constructeur montre que c'est indispensable, et alors sans
   changer ce qu'un humain lit ni casser la syntaxe.
+- L'aspect des boutons et des menus de scène, d'acte et de didascalie (discrets, dans l'esprit de la maquette).
 - Comment le serveur sert la vidéo pour que le navigateur puisse s'y déplacer (requêtes par plages d'octets) et
   comment il reçoit les modifications.
 - Le rendu exact (polices, marges) : proche de la maquette, sans viser l'imprimé.
@@ -152,6 +173,7 @@ montre les deux menus ouverts en même temps pour l'exemple, un seul s'ouvre à 
 ## Vérification
 
 - **Tests pytest** sur du texte inventé : couper, réunir, changer de personnage (repères conformes aux consignes),
+  insérer et supprimer une didascalie, une scène, un acte (rien de perdu), menu des personnages tiré des présents,
   enregistrement qui relit sans erreur et garde intacts en-tête, personnages, didascalies, présents, actes et
   scènes ; alignement des heures pour les cas de la liste ci-dessus ; serveur : lecture d'une plage d'octets de la
   vidéo, réception d'une modification.
