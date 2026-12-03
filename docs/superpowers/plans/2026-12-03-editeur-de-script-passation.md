@@ -36,16 +36,17 @@ sinon, lire les fichiers ci-dessus suffit.
     `test-driven-development`, `executing-plans` ou `subagent-driven-development`, prendre la **version
     personnelle** du même nom (`~/.claude/skills/`).
 - Pour le plan précédent, l'utilisateur avait demandé une exécution **sans sous-agent**. Pour celui-ci, le choix n'est pas encore
-  fait : **lui demander** s'il préfère l'exécution par sous-agents (une tâche et une revue chacun) ou dans une
+  fait (c'est la seule question à lui poser au démarrage) : **lui demander** s'il préfère l'exécution par sous-agents (une tâche et une revue chacun) ou dans une
   seule session (une revue à la fin).
 - **Jamais de push, de fusion de branche ni de publication sans son accord explicite.**
 
 ## 3. L'état du dépôt
 
 - Branche **`theatre`**, non fusionnée dans `main` : elle porte toute la commande `theatre` (prepare, script,
-  epreuve), les consignes des deux séances d'IA, et les documents de l'éditeur. La décision de fusionner est **en
-  attente de l'utilisateur** : ne pas fusionner de soi-même ; construire l'éditeur sur cette branche, ou sur une
-  branche partie d'elle si l'utilisateur le préfère (lui demander au démarrage).
+  epreuve), les consignes des deux séances d'IA, et les documents de l'éditeur. **Décidé par l'utilisateur le
+  2026-12-03** : pas de fusion pour l'instant, et l'éditeur se construit **sur cette même branche `theatre`** (pas
+  de nouvelle branche, pas de worktree). Ne pas reposer la question ; à la fin, demander seulement s'il veut
+  fusionner maintenant.
 - 165 tests passent : `./.venv/Scripts/python -m pytest -q` (environ 30 s).
 - **`test.aac` à la racine** est un fichier de l'utilisateur, non suivi : ne jamais le lire, le modifier ni
   l'ajouter. Ajouter les fichiers un par un (`git add <fichiers>`), jamais `git add -A` ni `git add .`.
