@@ -1,8 +1,9 @@
 import pytest
 
-from cnews_tts.theatre.editing import (EditError, can_merge, menu_names, merge_with_previous, presents_names,
-                                       set_speaker, set_text, speech_at, split_speech)
-from cnews_tts.theatre.playscript import format_play, parse_play
+from cnews_tts.theatre.editing import (EditError, can_merge, delete_act, delete_scene, insert_direction, menu_names,
+                                       merge_with_previous, new_act, new_scene, presents_names, set_characters,
+                                       set_header, set_presents, set_speaker, set_text, speech_at, split_speech)
+from cnews_tts.theatre.playscript import Direction, format_play, parse_play
 
 SCRIPT = """TITRE: Essai
 SOUS-TITRE:
@@ -88,3 +89,50 @@ def test_menu_names_from_presents():                          # point de vigilan
     assert presents_names("Marie, puis la mère de Léa et le facteur", ["MARIE", "LA MÈRE DE LÉA"]) == [
         "MARIE", "LA MÈRE DE LÉA", "LE FACTEUR"]
     assert menu_names(play(), 0, 0) == (["MARIE", "LA MÈRE DE LÉA", "LE FACTEUR"], ["PAUL", "LÉA"])
+
+
+def test_insert_direction_in_the_middle_splits_the_speech():
+    p = play()
+    ref = insert_direction(p, (0, 0, 1), len("Tu viens ?"), "Un temps.")
+    items = p.acts[0].scenes[0].items
+    assert ref == (0, 0, 2) and items[2] == Direction("Un temps.")
+    assert (items[1].text, items[3].text, items[3].name, items[3].voices) == ("Tu viens ?", "Non.", "MARIE", ("V01",))
+
+
+def test_new_and_deleted_scene_lose_nothing():
+    p = play()
+    assert new_scene(p, (0, 0, 3), 0, 12.0) == (0, 1)
+    scenes = p.acts[0].scenes
+    assert [type(i).__name__ for i in scenes[1].items] == ["Speech", "Direction", "Speech"]
+    assert scenes[1].start == 12.0 and scenes[1].present == ""
+    set_presents(p, 0, 1, "Léa")
+    delete_scene(p, 0, 1)
+    assert [getattr(i, "text") for i in p.acts[0].scenes[0].items][-4:] == ["Léa", "Bon.", "Elle sort.", "Encore."]
+    with pytest.raises(EditError):
+        delete_scene(p, 0, 0)
+
+
+def test_new_act_makes_the_first_act_explicit():
+    p = play()
+    assert new_act(p, (0, 0, 3), 0, 12.0) == 1
+    assert [a.implicit for a in p.acts] == [False, False] and len(p.acts[1].scenes) == 1
+    text = format_play(p)
+    assert text.count("== ACTE ==") == 2 and parse_play(text).acts[1].scenes[0].start == 12.0
+    delete_act(p, 1)
+    assert len(p.acts) == 1 and len(p.acts[0].scenes) == 2
+
+
+def test_header_and_characters():
+    p = play()
+    set_header(p, "title", "La Famille")
+    set_characters(p, "MARIE, mère\n\nPAUL\n")
+    assert p.title == "La Famille" and p.characters == [("MARIE", "mère"), ("PAUL", "")]
+    with pytest.raises(EditError):
+        set_header(p, "auteur", "x")
+
+
+def test_every_operation_rereads():                          # le fichier reste lisible
+    p = play()
+    insert_direction(p, (0, 0, 2), 99, "Il rit.")
+    new_scene(p, (0, 0, 4), 0, None)
+    assert format_play(parse_play(format_play(p))) == format_play(p)
