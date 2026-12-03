@@ -38,6 +38,13 @@ def _check_params(w: Workdir, params: dict, redo: bool, out: Callable[[str], Non
     """Vrai si l'on peut continuer. Refuse de mélanger deux extraits ; --refaire efface les résultats calculés."""
     if w.params.exists() and not redo:
         old = json.loads(w.params.read_text(encoding="utf-8"))
+        # Le dossier porte le nom du fichier : même nom mais autre taille, c'est une autre vidéo
+        # (une vidéo déplacée garde sa taille).
+        if old.get("size", params["size"]) != params["size"]:
+            out(f"Le dossier {w.root} a été préparé pour une autre vidéo du même nom : {old['video']}.")
+            out("Renommez cette vidéo-ci, ou relancez avec --refaire pour remplacer ce travail "
+                "(supprimez alors aussi distribution.toml et script.txt, qui sont ceux de l'autre vidéo).")
+            return False
         changed = [label for key, label in _RANGE_KEYS.items() if old.get(key) != params[key]]
         if changed:
             out(f"Le dossier {w.root} a été préparé avec un autre réglage ({', '.join(changed)} : "
@@ -150,7 +157,7 @@ def run_prepare(cfg: Config, video: Path, track: int | None = None, start: float
         return 1
 
     w = Workdir.for_video(cfg.theatre_dir, video)
-    params = {"video": str(video.resolve()), "track": track, "start": start, "end": end}
+    params = {"video": str(video.resolve()), "size": video.stat().st_size, "track": track, "start": start, "end": end}
     if not _check_params(w, params, redo, out):
         return 2
     bounds = {"voices_min": min_voices, "voices_max": max_voices}

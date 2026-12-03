@@ -57,6 +57,20 @@ def test_prepare_refuses_changed_range_without_redo(cfg, tmp_path):
     assert all(word.start >= 10.0 for word in load_json(w.words, Word))
 
 
+def test_prepare_refuses_another_video_with_the_same_name(cfg, tmp_path):   # même dossier de travail
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    first, other = make_video(tmp_path / "a", seconds=30), make_video(tmp_path / "b", seconds=20)
+    args = dict(model=FakeModel(SEGS), diarizer=FakeDiarizer([(0.0, 30.0, "A")]))
+    assert run_prepare(cfg, first, out=lambda s: None, **args) == 0
+    said = []
+    assert run_prepare(cfg, other, out=said.append, **args) == 2
+    assert any("autre vidéo" in s for s in said) and any("--refaire" in s for s in said)
+    moved = tmp_path / "ailleurs"
+    moved.mkdir()
+    assert run_prepare(cfg, first.rename(moved / first.name), out=lambda s: None, **args) == 0   # déplacée
+
+
 def test_prepare_passes_voice_bounds(cfg, tmp_path):
     video = make_video(tmp_path, seconds=30, audio_tracks=1)
     diar = FakeDiarizer([(0.0, 30.0, "A")])
