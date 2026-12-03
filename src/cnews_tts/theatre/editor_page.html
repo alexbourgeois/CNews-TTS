@@ -261,7 +261,11 @@ function commit(e, leaving) {
   if (!op) return queue;
   e.dataset.dirty = "";
   return send(op, ok => {
-    if (!ok && document.activeElement !== e) render();   // refusé : on remet le texte du fichier
+    if (ok) return;
+    // refusé : encore dans le bloc, on le laisse corriger (et on renverra à la sortie) ;
+    // sorti du bloc, on remet le texte du fichier
+    if (document.activeElement === e) e.dataset.dirty = "1";
+    else render();
   });
 }
 function flush() {

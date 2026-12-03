@@ -136,3 +136,10 @@ def test_every_operation_rereads():                          # le fichier reste 
     insert_direction(p, (0, 0, 2), 99, "Il rit.")
     new_scene(p, (0, 0, 4), 0, None)
     assert format_play(parse_play(format_play(p))) == format_play(p)
+
+
+def test_cut_snaps_to_the_nearest_word_boundary():          # clic droit au milieu d'un mot (essai réel)
+    p = play()
+    assert split_speech(p, (0, 0, 1), len("Tu vi"), "PAUL")
+    assert [i.text for i in p.acts[0].scenes[0].items[1:3]] == ["Tu", "viens ? Non."]
+    assert insert_direction(play(), (0, 0, 1), 1, "x") == (0, 0, 1)   # dans le premier mot : avant la réplique

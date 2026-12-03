@@ -130,7 +130,11 @@ def _edit(cfg: Config, name: str, video: Path | None, port: int) -> int:
         return 1
     if session.video_path() is None:
         _out(f"Vidéo introuvable : {session.source} ; indiquez-la avec --video <fichier>.")
-    return editor.run_editor(session, port=port, out=_out)
+    try:
+        return editor.run_editor(session, port=port, out=_out)
+    except OSError as e:  # port déjà pris ou interdit
+        _out(f"Impossible d'ouvrir l'éditeur sur le port {port} ({e.strerror or e}) : relancez sans --port.")
+        return 1
 
 
 def run(args, cfg: Config) -> int:

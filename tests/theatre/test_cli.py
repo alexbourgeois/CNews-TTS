@@ -85,3 +85,15 @@ def test_editor_page_is_packaged():
     page = (files("cnews_tts.theatre") / "editor_page.html").read_text(encoding="utf-8")
     for needle in ("/api/op", "/api/remux", "contenteditable", "caretPositionFromPoint"):
         assert needle in page
+
+
+def test_cli_editer_port_taken(config_file, prepared, capsys):
+    import socket
+
+    assert main(["--config", str(config_file), "theatre", "script", prepared.root.name]) == 0
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert main(["--config", str(config_file), "theatre", "editer", prepared.root.name, "--port", str(port)]) == 1
+    assert f"port {port}" in capsys.readouterr().out

@@ -82,11 +82,24 @@ def set_speaker(play: Play, ref: Ref, name: str) -> None:
     _put(play, ref, dataclasses.replace(speech, name=_check_name(name)))
 
 
+def _snap(text: str, offset: int) -> int:
+    """Un point tombé au milieu d'un mot glisse au bord le plus proche de ce mot (au début en cas d'égalité)."""
+    offset = max(0, min(int(offset), len(text)))
+    if 0 < offset < len(text) and not text[offset - 1].isspace() and not text[offset].isspace():
+        start, end = offset, offset
+        while start > 0 and not text[start - 1].isspace():
+            start -= 1
+        while end < len(text) and not text[end].isspace():
+            end += 1
+        return start if offset - start <= end - offset else end
+    return offset
+
+
 def split_speech(play: Play, ref: Ref, offset: int, name: str) -> bool:
     """Coupe la réplique après `offset` caractères ; la suite est dite par `name`. False si une moitié serait vide."""
     speech = speech_at(play, ref)
     name = _check_name(name)
-    offset = int(offset)
+    offset = _snap(speech.text, offset)
     first, second = speech.text[:offset].strip(), speech.text[offset:].strip()
     if offset <= 0 or not first or not second:
         return False
@@ -169,8 +182,10 @@ def _check_direction(text: str, allow_empty: bool = False) -> str:
 def _cut_point(play: Play, ref: Ref, offset: int) -> int:
     """Position dans scene.items de l'endroit cliqué ; une réplique coupée en son milieu devient deux répliques."""
     item = item_at(play, ref)
-    offset = int(offset)
-    if isinstance(item, Direction) or offset <= 0:
+    if isinstance(item, Direction):
+        return ref[2]
+    offset = _snap(item.text, offset)
+    if offset <= 0:
         return ref[2]
     if offset >= len(item.text) or split_speech(play, ref, offset, item.name):
         return ref[2] + 1
