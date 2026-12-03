@@ -18,7 +18,7 @@ def _clean(text: str) -> str:
     return french_typo(text)
 
 
-def _numbered(play: Play):
+def numbered(play: Play):
     """(titre d'acte ou None, [(numéro de scène ou None, scène)]) ; une scène vide n'a pas de numéro."""
     act_number = 0
     for act in play.acts:
@@ -53,7 +53,7 @@ def layout_text(play: Play) -> str:
             tag("PERSO", f"⟦{_clean(name)}⟧" + (f", {_clean(about)}" if about else ""))
         if play.place:
             tag("LIEU", _clean(play.place))
-    for title, scenes in _numbered(play):
+    for title, scenes in numbered(play):
         if title:
             tag("ACTE", title)
         for n, scene in scenes:
@@ -139,7 +139,7 @@ def proof_html(play: Play) -> str:
                          + (f", {esc(french_typo(about))}" if about else "") + "</p>")
         if play.place:
             parts.append(f'<p class="titre">{esc(french_typo(play.place))}</p>')
-    for title, scenes in _numbered(play):
+    for title, scenes in numbered(play):
         if title:
             parts.append(f"<h2>{title}</h2>")
         for n, scene in scenes:

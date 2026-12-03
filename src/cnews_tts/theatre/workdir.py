@@ -40,3 +40,5 @@ class Workdir:
     script = property(lambda self: self.root / "script.txt")
     proof_html = property(lambda self: self.root / "epreuve.html")
     layout_txt = property(lambda self: self.root / "mise-en-page.txt")
+    script_backup = property(lambda self: self.root / "script.txt.avant-edition")
+    video_copy = property(lambda self: self.root / "video.mp4")

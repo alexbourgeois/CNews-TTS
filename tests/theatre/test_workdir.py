@@ -22,3 +22,8 @@ def test_workdir_file_names(tmp_path):
     assert names == ["audio.wav", "prepare.json", "mots.json", "tours.json", "coupes.json", "scenes.json",
                      "repliques.json", "scenes", "distribution", "distribution.html", "distribution.toml",
                      "script.txt", "epreuve.html", "mise-en-page.txt"]
+
+
+def test_workdir_editor_files(tmp_path):
+    w = Workdir(tmp_path)
+    assert (w.script_backup.name, w.video_copy.name) == ("script.txt.avant-edition", "video.mp4")
