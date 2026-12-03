@@ -181,6 +181,27 @@ La commande `theatre` transforme un épisode de fiction (fichier `.mp4`) en **sc
 
    signale une ligne mal formée (avec son numéro) et écrit `epreuve.html` : la pièce numérotée comme à l'impression, avec en marge l'heure de chaque scène, la voix d'origine de chaque réplique et les répliques douteuses. Elle écrit aussi `mise-en-page.txt`, l'entrée de l'étape suivante. À relancer après chaque correction.
 
+   **Relire et corriger dans l'éditeur**, la vidéo à côté, sans toucher à la syntaxe du fichier :
+
+   ```powershell
+   .\.venv\Scripts\python -m cnews_tts theatre editer episode1
+   ```
+
+   ouvre le navigateur (Chrome ou Edge) : la pièce mise en forme à gauche, la vidéo à droite. Chaque correction est enregistrée aussitôt dans `script.txt` ; une copie de l'état d'avant, `script.txt.avant-edition`, est faite à chaque ouverture (il n'y a pas d'annulation). Si la vidéo a été déplacée depuis `prepare`, ajouter `--video "D:\videos\episode1.mkv"`. Si le navigateur ne lit pas la vidéo, l'éditeur en fait une copie MP4 (`video.mp4`, environ une minute, une seule fois).
+
+   | Geste | Effet |
+   |---|---|
+   | clic sur une réplique | la vidéo se place au début de la réplique ; on corrige le texte en tapant dedans |
+   | `Ctrl` + `Espace` | lecture / pause |
+   | `Ctrl` + `←` / `Ctrl` + `→` | 5 s en arrière / en avant |
+   | `Tab` / `Maj` + `Tab` | réplique suivante / précédente (la vidéo suit) |
+   | clic sur un nom | changer qui dit la réplique (les présents de la scène d'abord) ; **Supprimer** la réunit à la réplique d'avant |
+   | clic droit dans le texte | couper la réplique ici et donner la suite à un autre personnage ; insérer une didascalie ; nouvelle scène ; nouvel acte |
+   | clic sur un titre de scène ou d'acte | la vidéo va au début de la scène ; **Supprimer** la scène ou l'acte (il rejoint celui d'avant) |
+   | `Ctrl` + `F` | chercher dans la pièce |
+
+   Les didascalies, les présents, la page des personnages et l'en-tête se corrigent aussi en tapant dedans ; une didascalie vidée est supprimée. Arrêter l'éditeur par `Ctrl` + `C` dans la console, puis relancer `theatre epreuve episode1`.
+
 5. **Mise en page** : ouvrir Claude Code avec le MCP de DesignCraft branché et lui dire « Suis les consignes de `data\theatre\episode1\CONSIGNES-mise-en-page.md` ». Il compose les pages en A4 d'après `maquette.html` ; retoucher ensuite à la main dans DesignCraft.
 
 6. **Impression** depuis DesignCraft (ou depuis le PDF exporté).

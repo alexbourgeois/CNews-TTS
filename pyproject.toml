@@ -40,7 +40,7 @@ theatre = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-cnews_tts = ["*.html", "theatre/consignes/*"]
+cnews_tts = ["*.html", "theatre/*.html", "theatre/consignes/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

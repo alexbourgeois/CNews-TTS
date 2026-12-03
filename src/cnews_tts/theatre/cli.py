@@ -1,4 +1,4 @@
-"""Sous-commandes « theatre prepare / script / epreuve »."""
+"""Sous-commandes « theatre prepare / script / epreuve / editer »."""
 
 import argparse
 import logging
@@ -35,6 +35,10 @@ def add_parser(sub, common) -> None:
     ps.add_argument("--force", action="store_true", help="réécrire script.txt s'il existe (corrections perdues)")
     pe = tsub.add_parser("epreuve", help="vérifier script.txt, écrire l'épreuve et le texte pour la mise en page")
     pe.add_argument("nom", help="nom du dossier de travail")
+    pd = tsub.add_parser("editer", help="relire et corriger script.txt dans le navigateur, la vidéo à côté")
+    pd.add_argument("nom", help="nom du dossier de travail")
+    pd.add_argument("--video", type=Path, help="vidéo à montrer, si elle n'est plus là où « prepare » l'a lue")
+    pd.add_argument("--port", type=int, default=0, help="port du serveur local (par défaut : un port libre)")
 
 
 def _out(text: str) -> None:
@@ -107,6 +111,28 @@ def _proof(cfg: Config, name: str) -> int:
     return 0
 
 
+def _edit(cfg: Config, name: str, video: Path | None, port: int) -> int:
+    from cnews_tts.theatre import editor
+    from cnews_tts.theatre.playscript import ScriptError
+    from cnews_tts.theatre.workdir import Workdir
+
+    w = Workdir.named(cfg.theatre_dir, name)
+    if not w.script.exists():
+        _out(f"{w.script} introuvable : lancez d'abord « theatre script {name} ».")
+        return 1
+    if video is not None and not video.is_file():
+        _out(f"Vidéo introuvable : {video}")
+        return 1
+    try:
+        session = editor.EditorSession(w, video)
+    except ScriptError as e:
+        _out(f"{w.script.name}, {e} (corrigez cette ligne dans un éditeur de texte, puis relancez)")
+        return 1
+    if session.video_path() is None:
+        _out(f"Vidéo introuvable : {session.source} ; indiquez-la avec --video <fichier>.")
+    return editor.run_editor(session, port=port, out=_out)
+
+
 def run(args, cfg: Config) -> int:
     try:
         if args.theatre_command == "prepare":
@@ -116,6 +142,8 @@ def run(args, cfg: Config) -> int:
                                min_voices=args.voix_min, max_voices=args.voix_max, redo=args.refaire, out=_out)
         if args.theatre_command == "script":
             return _script(cfg, args.nom, args.force)
+        if args.theatre_command == "editer":
+            return _edit(cfg, args.nom, args.video, args.port)
         return _proof(cfg, args.nom)
     except FileNotFoundError as e:
         _out(str(e))

@@ -1,3 +1,552 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>Éditeur</title></head>
-<body><div id="texte"></div><video id="video"></video></body></html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Éditeur du script</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1.15fr 1fr; background: #fdfcf8; color: #1b1b1b;
+         font-family: "EB Garamond", Garamond, Georgia, serif; font-size: 18px; }
+  #gauche { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #ccc; }
+  #etat { font: 13px sans-serif; color: #666; padding: 6px 14px; border-bottom: 1px solid #e3e0d6;
+          display: flex; gap: 12px; align-items: center; background: #f6f3ea; }
+  #etat b { color: #333; font-weight: 600; }
+  #statut { margin-left: auto; }
+  #statut.erreur { color: #b00; font-weight: 600; }
+  #texte { flex: 1; overflow-y: auto; padding: 18px 44px 60vh; position: relative; }
+  [contenteditable] { outline: none; border-radius: 3px; }
+  [contenteditable]:focus { box-shadow: 0 0 0 1px #d8cfb4; }
+  [contenteditable]:empty::before { content: attr(data-vide); color: #aaa; font-style: italic; }
+  .titre { text-align: center; font-size: 30px; margin: 10px 0 4px; }
+  .champ { text-align: center; color: #444; margin: 2px 60px; }
+  .etiquette { font: 11px sans-serif; color: #999; text-align: center; margin-top: 14px; letter-spacing: .05em;
+               text-transform: uppercase; }
+  #persos { white-space: pre-wrap; margin: 4px 60px; font-variant: small-caps; }
+  .acte { text-align: center; font-weight: normal; letter-spacing: .18em; margin: 34px 0 0; cursor: pointer; }
+  .scene { text-align: center; font-variant: small-caps; letter-spacing: .12em; font-weight: normal;
+           margin: 24px 0 0; cursor: pointer; font-size: 19px; }
+  .scene small, .acte small { font: 11px sans-serif; color: #999; letter-spacing: 0; margin-left: 6px; }
+  .pres { text-align: center; font-variant: small-caps; font-size: 15px; color: #555; margin: 2px 40px 8px; }
+  .dida { font-style: italic; text-align: center; margin: 8px 40px; color: #333; }
+  .nom { text-align: center; letter-spacing: .1em; font-size: 15px; margin-top: 12px; }
+  .nom span.n { border-bottom: 1px dotted #999; cursor: pointer; }
+  .nom i { letter-spacing: 0; color: #555; }
+  .rep { text-align: justify; padding: 2px 6px; white-space: pre-wrap; }
+  .rep.doute { border-left: 3px solid #d9534f; padding-left: 8px; }
+  .rep.cur, .rep.cur:focus { background: #fff1d6; box-shadow: 0 0 0 2px #f0a020; }
+  .menu { position: fixed; background: #fff; border: 1px solid #999; box-shadow: 0 3px 10px rgba(0,0,0,.25);
+          font: 13px sans-serif; z-index: 10; min-width: 180px; max-height: 70vh; overflow-y: auto; }
+  .menu div { padding: 5px 14px; cursor: pointer; white-space: nowrap; }
+  .menu div:hover { background: #2b6cb0; color: #fff; }
+  .menu div.actuel { font-weight: 600; }
+  .menu div.t { background: #eee; color: #555; font-size: 12px; cursor: default; }
+  .menu div.t:hover { background: #eee; color: #555; }
+  .menu div.filet { padding: 0; border-top: 1px solid #ccc; margin: 3px 0; cursor: default; }
+  .menu div.filet:hover { background: none; }
+  .menu div.del { border-top: 1px solid #ddd; color: #b00; }
+  .menu div.del:hover { background: #b00; color: #fff; }
+  .menu div.gris, .menu div.gris:hover { color: #aaa; background: none; cursor: not-allowed; }
+  #supprdida { position: absolute; font: 11px sans-serif; display: none; background: #fff; border: 1px solid #c99;
+               color: #b00; border-radius: 3px; padding: 1px 6px; cursor: pointer; }
+  #droite { background: #111; color: #ddd; display: flex; flex-direction: column; font-family: sans-serif;
+            min-height: 0; }
+  #ecran { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; position: relative; }
+  #video { max-width: 100%; max-height: 100%; background: #000; cursor: pointer; }
+  #message { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+             padding: 30px; text-align: center; line-height: 1.6; background: #111; }
+  #message code { background: #333; padding: 1px 5px; border-radius: 3px; word-break: break-all; }
+  #barre { padding: 10px 14px; font-size: 13px; }
+  #piste { height: 8px; background: #444; border-radius: 4px; margin: 8px 0; position: relative; cursor: pointer; }
+  #piste i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f0a020; border-radius: 4px; }
+  kbd { background: #333; border: 1px solid #555; border-radius: 3px; padding: 0 5px; font-size: 12px; }
+  .touches { color: #aaa; line-height: 1.9; }
+</style>
+</head>
+<body>
+<div id="gauche">
+  <div id="etat"><b id="nomdossier"></b><span>chaque correction est enregistrée dans script.txt</span>
+    <span id="statut"></span></div>
+  <div id="texte"></div>
+</div>
+<div id="droite">
+  <div id="ecran">
+    <video id="video" preload="metadata"></video>
+    <div id="message"></div>
+  </div>
+  <div id="barre">
+    <div id="heure">00:00:00 / 00:00:00</div>
+    <div id="piste"><i></i></div>
+    <div class="touches">
+      <kbd>clic</kbd> sur une réplique : la vidéo s'y place &nbsp; <kbd>Ctrl</kbd>+<kbd>Espace</kbd> lecture / pause<br>
+      <kbd>Ctrl</kbd>+<kbd>←</kbd> / <kbd>Ctrl</kbd>+<kbd>→</kbd> : −5 s / +5 s &nbsp;
+      <kbd>Tab</kbd> / <kbd>Maj</kbd>+<kbd>Tab</kbd> : réplique suivante / précédente<br>
+      <kbd>clic</kbd> sur un nom : changer qui parle, ou réunir à la réplique d'avant<br>
+      <kbd>clic droit</kbd> dans le texte : couper, didascalie, scène, acte &nbsp;
+      <kbd>Ctrl</kbd>+<kbd>F</kbd> : chercher
+    </div>
+  </div>
+</div>
+<button id="supprdida" type="button">Supprimer la didascalie</button>
+<script>
+"use strict";
+const texte = document.getElementById("texte");
+const video = document.getElementById("video");
+const statut = document.getElementById("statut");
+const message = document.getElementById("message");
+let state = null;
+let current = null;          // clé de la réplique en cours (« a,s,i »)
+let queue = Promise.resolve();
+let remuxing = false;
+
+// ---------- outils ----------
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+function clock(t) {
+  t = Math.max(0, Math.floor(t || 0));
+  const p = n => String(n).padStart(2, "0");
+  return p(Math.floor(t / 3600)) + ":" + p(Math.floor(t % 3600 / 60)) + ":" + p(t % 60);
+}
+function editable(e, key, vide) {
+  e.contentEditable = "plaintext-only";
+  e.spellcheck = true;
+  e.dataset.k = key;
+  if (vide) e.dataset.vide = vide;
+  return e;
+}
+function itemOf(key) {
+  const [a, s, i] = key.split(",").map(Number);
+  const scene = state.acts[a] && state.acts[a].scenes[s];
+  return scene ? scene.items[i] : undefined;
+}
+function setStatus(text, error) {
+  statut.textContent = text;
+  statut.className = error ? "erreur" : "";
+}
+
+// ---------- échanges avec le serveur ----------
+async function call(url, body) {
+  const r = await fetch(url, body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  let data;
+  try { data = await r.json(); } catch (e) { data = {error: "réponse illisible du serveur"}; }
+  if (!r.ok) throw new Error(data.error || ("erreur " + r.status));
+  return data;
+}
+// Les opérations partent une par une, dans l'ordre : les références restent justes.
+function send(op, after) {
+  queue = queue.then(async () => {
+    setStatus("enregistrement…");
+    try {
+      state = await call("/api/op", op);
+      setStatus("enregistré ✓");
+      if (after) after(true);
+    } catch (e) {
+      setStatus(e.message, true);
+      if (after) after(false);
+    }
+  });
+  return queue;
+}
+
+// ---------- dessin de la pièce ----------
+function render(focusKey, caret) {
+  const scroll = texte.scrollTop;
+  texte.textContent = "";
+  document.getElementById("nomdossier").textContent = state.name;
+  texte.append(editable(el("div", "titre", state.title), "field:title", "Titre"));
+  texte.append(editable(el("div", "champ", state.subtitle), "field:subtitle", "Sous-titre"));
+  texte.append(editable(el("div", "champ", state.creation), "field:creation", "Création"));
+  texte.append(editable(el("div", "champ", state.dedication), "field:dedication", "Dédicace"));
+  texte.append(el("div", "etiquette", "Personnages (une ligne par rôle : NOM, présentation)"));
+  const persos = state.characters.map(([n, about]) => about ? n + ", " + about : n).join("\n");
+  texte.append(editable(el("div", "", persos), "chars", "NOM, présentation"));
+  texte.lastChild.id = "persos";
+  texte.append(el("div", "etiquette", "Lieu"));
+  texte.append(editable(el("div", "champ", state.place), "field:place", "La scène est…"));
+  let firstScene = true;
+  state.acts.forEach((act, a) => {
+    if (act.title) {
+      const h = el("h2", "acte", act.title);
+      h.dataset.act = a;
+      texte.append(h);
+    }
+    act.scenes.forEach((scene, s) => {
+      const h = el("h3", "scene", scene.number ? "Scène " + scene.number : "Scène vide");
+      if (scene.start !== null) h.append(el("small", "", clock(scene.start)));
+      h.dataset.act = a; h.dataset.scene = s;
+      if (firstScene) h.dataset.first = "1";
+      firstScene = false;
+      texte.append(h);
+      texte.append(editable(el("div", "pres", scene.present), "pres:" + a + "," + s, "Présents : …"));
+      scene.items.forEach((item, i) => {
+        const key = a + "," + s + "," + i;
+        if (item.kind === "direction") {
+          texte.append(editable(el("div", "dida", item.text), "dida:" + key, "Didascalie…"));
+          return;
+        }
+        const nom = el("div", "nom");
+        const n = el("span", "n", item.name);
+        n.dataset.ref = key;
+        nom.append(n);
+        if (item.cue) nom.append(" ", el("i", "", "(" + item.cue + ")"));
+        texte.append(nom);
+        const rep = editable(el("div", "rep" + (item.doubtful ? " doute" : ""), item.text), "rep:" + key);
+        rep.dataset.ref = key;
+        texte.append(rep);
+      });
+    });
+  });
+  texte.scrollTop = scroll;
+  if (current && !itemOf(current)) current = null;
+  markCurrent();
+  if (focusKey) {
+    const target = texte.querySelector('[data-k="' + focusKey + '"]');
+    if (target) placeCaret(target, caret === undefined ? 0 : caret);
+  }
+}
+function markCurrent() {
+  texte.querySelectorAll(".rep.cur").forEach(e => e.classList.remove("cur"));
+  if (!current) return;
+  const rep = texte.querySelector('[data-k="rep:' + current + '"]');
+  if (rep) rep.classList.add("cur");
+  updateClock();
+}
+function placeCaret(e, pos) {
+  e.focus();
+  const range = document.createRange();
+  const node = e.firstChild;
+  if (node && node.nodeType === 3) {
+    range.setStart(node, Math.max(0, Math.min(pos === -1 ? node.length : pos, node.length)));
+  } else {
+    range.selectNodeContents(e);
+    range.collapse(pos !== -1);
+  }
+  range.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+// ---------- saisie du texte ----------
+// Un texte part quand on quitte le bloc, ou après 800 ms sans frappe. La page n'est pas redessinée pour une
+// simple frappe (le curseur ne bouge pas) ; elle l'est après une coupe, une fusion, une scène…
+const timers = new Map();
+function textOp(e) {
+  const k = e.dataset.k, value = e.innerText.replace(/\n+$/, "");
+  const [kind, rest] = [k.slice(0, k.indexOf(":") < 0 ? k.length : k.indexOf(":")), k.slice(k.indexOf(":") + 1)];
+  const ref = rest.split(",").map(Number);
+  if (kind === "rep") return {op: "text", ref, text: value};
+  if (kind === "dida") return value.trim() ? {op: "direction_text", ref, text: value} : null;
+  if (kind === "pres") return {op: "presents", act: ref[0], scene: ref[1], text: value};
+  if (kind === "field") return {op: "header", field: rest, text: value};
+  if (k === "chars") return {op: "characters", text: value};
+  return null;
+}
+function commit(e, leaving) {
+  clearTimeout(timers.get(e));
+  timers.delete(e);
+  if (e.dataset.dirty !== "1") return queue;
+  const k = e.dataset.k;
+  if (k.startsWith("dida:") && !e.innerText.trim()) {
+    if (!leaving) return queue;          // didascalie vidée : supprimée seulement quand on la quitte
+    e.dataset.dirty = "";
+    const ref = k.slice(5).split(",").map(Number);
+    return send({op: "direction_delete", ref}, () => render());
+  }
+  const op = textOp(e);
+  if (!op) return queue;
+  e.dataset.dirty = "";
+  return send(op, ok => {
+    if (!ok && document.activeElement !== e) render();   // refusé : on remet le texte du fichier
+  });
+}
+function flush() {
+  texte.querySelectorAll('[data-dirty="1"]').forEach(e => commit(e, true));
+  return queue;
+}
+texte.addEventListener("input", ev => {
+  const e = ev.target.closest("[data-k]");
+  if (!e) return;
+  e.dataset.dirty = "1";
+  clearTimeout(timers.get(e));
+  timers.set(e, setTimeout(() => commit(e, false), 800));
+});
+texte.addEventListener("focusout", ev => {
+  const e = ev.target.closest && ev.target.closest("[data-k]");
+  if (e) commit(e, true);
+  setTimeout(hideDidaButton, 150);
+});
+texte.addEventListener("keydown", ev => {
+  const e = ev.target.closest && ev.target.closest("[data-k]");
+  if (e && ev.key === "Enter" && e.dataset.k !== "chars") ev.preventDefault();   // un paragraphe par bloc
+});
+
+// ---------- réplique en cours, vidéo ----------
+function setCurrent(key, seek) {
+  const changed = key !== current;
+  current = key;
+  markCurrent();
+  const item = itemOf(key);
+  if (seek && changed && item) seekTo(item.time);
+}
+texte.addEventListener("focusin", ev => {
+  const e = ev.target.closest && ev.target.closest("[data-k]");
+  if (!e) return;
+  if (e.dataset.k.startsWith("rep:")) setCurrent(e.dataset.ref, true);
+  if (e.dataset.k.startsWith("dida:")) showDidaButton(e);
+});
+function speeches() { return Array.from(texte.querySelectorAll(".rep")); }
+function nextSpeech(step) {
+  const all = speeches();
+  if (!all.length) return;
+  let index = all.findIndex(e => e.dataset.ref === current);
+  if (index < 0) index = step > 0 ? -1 : all.length;   // pas encore de réplique en cours
+  const target = all[Math.max(0, Math.min(all.length - 1, index + step))];
+  placeCaret(target, 0);
+  setCurrent(target.dataset.ref, true);
+  target.scrollIntoView({block: "center", behavior: "smooth"});
+}
+
+let pendingSeek = null;
+function seekTo(t) {
+  if (t === null || t === undefined || !video.getAttribute("src")) return;
+  if (video.readyState >= 1) video.currentTime = Math.min(t, video.duration || t);
+  else pendingSeek = t;
+}
+video.addEventListener("loadedmetadata", () => {
+  if (pendingSeek !== null) { video.currentTime = pendingSeek; pendingSeek = null; }
+  updateClock();
+});
+video.addEventListener("timeupdate", updateClock);
+video.addEventListener("click", () => video.paused ? video.play() : video.pause());
+function updateClock() {
+  const d = video.duration || 0, t = video.currentTime || 0;
+  let line = (video.paused ? "❚❚" : "▶") + "  " + clock(t) + " / " + clock(d);
+  const item = current && itemOf(current);
+  if (item) line += "  ·  réplique de " + item.name + " commencée à " + clock(item.time);
+  document.getElementById("heure").textContent = line;
+  document.querySelector("#piste i").style.width = (d ? 100 * t / d : 0) + "%";
+}
+video.addEventListener("play", updateClock);
+video.addEventListener("pause", updateClock);
+document.getElementById("piste").addEventListener("click", ev => {
+  const r = ev.currentTarget.getBoundingClientRect();
+  if (video.duration) video.currentTime = video.duration * (ev.clientX - r.left) / r.width;
+});
+function showMessage(html) {
+  message.innerHTML = html;
+  message.style.display = html ? "flex" : "none";
+}
+function setVideo() {
+  const v = state.video;
+  if (!v.url) {
+    video.removeAttribute("src");
+    showMessage("Vidéo introuvable :<br><code></code><br><br>Relancez l'éditeur en indiquant la vidéo :<br>" +
+                "<code></code>");
+    message.querySelector("code").textContent = v.path || "(aucune vidéo notée par « prepare »)";
+    message.querySelectorAll("code")[1].textContent = "theatre editer " + state.name + " --video <fichier>";
+    return;
+  }
+  showMessage("");
+  if (video.getAttribute("src") !== v.url) {
+    const t = video.currentTime;
+    video.src = v.url;
+    if (t) pendingSeek = t;
+  }
+}
+video.addEventListener("error", async () => {
+  const err = video.error;
+  if (!err || !state || state.video.copy || remuxing) {
+    if (err && state && state.video.copy) {
+      showMessage("La vidéo ne peut pas être lue (" + (err.message || err.code) + ").");
+    }
+    return;
+  }
+  if (err.code !== err.MEDIA_ERR_SRC_NOT_SUPPORTED && err.code !== err.MEDIA_ERR_DECODE) return;
+  remuxing = true;
+  showMessage("Ce navigateur ne lit pas ce format : copie en MP4 en cours (environ une minute)…");
+  try {
+    state = await call("/api/remux", {});
+    setVideo();
+  } catch (e) {
+    showMessage("La copie en MP4 a échoué :<br><code></code>");
+    message.querySelector("code").textContent = e.message;
+  }
+  remuxing = false;
+});
+
+// ---------- menus ----------
+let menu = null;
+function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+function openMenu(x, y, entries) {
+  closeMenu();
+  menu = el("div", "menu");
+  for (const en of entries) {
+    if (en === "-") { menu.append(el("div", "filet")); continue; }
+    const d = el("div", en.cls || "", en.label);
+    if (en.title) d.title = en.title;
+    if (en.action && !(en.cls || "").includes("gris")) {
+      d.addEventListener("mousedown", ev => ev.preventDefault());
+      d.addEventListener("click", ev => { ev.stopPropagation(); closeMenu(); en.action(); });
+    }
+    menu.append(d);
+  }
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + "px";
+  menu.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + "px";
+}
+document.addEventListener("mousedown", ev => { if (menu && !menu.contains(ev.target)) closeMenu(); });
+function nameEntries(sceneState, currentName, choose) {
+  const out = [];
+  const entry = n => ({label: n, cls: n === currentName ? "actuel" : "", action: () => choose(n)});
+  out.push(...sceneState.menu.present.map(entry));
+  if (sceneState.menu.present.length && sceneState.menu.others.length) out.push("-");
+  out.push(...sceneState.menu.others.map(entry));
+  return out;
+}
+function refOf(key) { return key.split(",").map(Number); }
+function keyOf(ref) { return ref.join(","); }
+
+// clic sur un nom : changer qui parle, ou réunir à la réplique d'avant
+texte.addEventListener("click", ev => {
+  const n = ev.target.closest(".nom span.n");
+  if (n) {
+    const ref = refOf(n.dataset.ref), item = itemOf(n.dataset.ref);
+    const scene = state.acts[ref[0]].scenes[ref[1]];
+    setCurrent(n.dataset.ref, true);
+    const entries = [{label: "Qui dit cette réplique ?", cls: "t"}];
+    entries.push(...nameEntries(scene, item.name, name => flush().then(() => send({op: "speaker", ref, name},
+      () => render("rep:" + keyOf(ref))))));
+    entries.push({label: "Supprimer (rejoint la réplique d'avant)", cls: "del" + (item.can_merge ? "" : " gris"),
+      title: item.can_merge ? "" : "rien à réunir au-dessus : première réplique de la scène ou didascalie juste avant",
+      action: () => flush().then(() => {
+        const prev = [ref[0], ref[1], ref[2] - 1];
+        const caret = itemOf(keyOf(prev)).text.length + 1;
+        current = keyOf(prev);
+        return send({op: "merge", ref}, () => render("rep:" + keyOf(prev), caret));
+      })});
+    const r = n.getBoundingClientRect();
+    openMenu(r.right + 10, r.top - 4, entries);
+    return;
+  }
+  const h = ev.target.closest(".scene, .acte");
+  if (h) {
+    const a = Number(h.dataset.act);
+    if (h.classList.contains("scene")) {
+      const s = Number(h.dataset.scene), scene = state.acts[a].scenes[s];
+      if (scene.start !== null) seekTo(scene.start);
+      openMenu(ev.clientX, ev.clientY + 8, [{label: "Supprimer cette scène (elle rejoint la scène d'avant)",
+        cls: "del" + (h.dataset.first ? " gris" : ""), title: h.dataset.first ? "première scène de la pièce" : "",
+        action: () => flush().then(() => send({op: "scene_delete", act: a, scene: s}, () => render()))}]);
+    } else {
+      openMenu(ev.clientX, ev.clientY + 8, [{label: "Supprimer cet acte (il rejoint l'acte d'avant)",
+        cls: "del" + (a === 0 ? " gris" : ""), title: a === 0 ? "premier acte" : "",
+        action: () => flush().then(() => send({op: "act_delete", act: a}, () => render()))}]);
+    }
+  }
+});
+
+// clic droit dans une réplique ou une didascalie : couper, didascalie, scène, acte
+function offsetAt(e, x, y) {
+  let node = null, off = 0;
+  if (document.caretPositionFromPoint) {
+    const p = document.caretPositionFromPoint(x, y);
+    if (p) { node = p.offsetNode; off = p.offset; }
+  } else if (document.caretRangeFromPoint) {
+    const r = document.caretRangeFromPoint(x, y);
+    if (r) { node = r.startContainer; off = r.startOffset; }
+  }
+  if (!node || !e.contains(node)) return e.innerText.length;
+  const range = document.createRange();
+  range.selectNodeContents(e);
+  range.setEnd(node, off);
+  return range.toString().length;
+}
+texte.addEventListener("contextmenu", ev => {
+  const e = ev.target.closest(".rep, .dida");
+  if (!e) return;
+  ev.preventDefault();
+  const isSpeech = e.classList.contains("rep");
+  const key = e.dataset.k.slice(e.dataset.k.indexOf(":") + 1), ref = refOf(key);
+  const offset = isSpeech ? offsetAt(e, ev.clientX, ev.clientY) : 0;
+  const scene = state.acts[ref[0]].scenes[ref[1]];
+  const entries = [];
+  if (isSpeech) {
+    setCurrent(key, true);
+    placeCaret(e, offset);
+    entries.push({label: "Couper ici et donner la suite à…", cls: "t"});
+    entries.push(...nameEntries(scene, null, name => flush().then(() => send({op: "split", ref, offset, name},
+      () => render("rep:" + keyOf([ref[0], ref[1], ref[2] + 1]))))));
+    entries.push("-");
+  }
+  entries.push({label: "Insérer une didascalie ici", action: () => flush().then(() =>
+    send({op: "direction_insert", ref, offset, text: ""}, ok => {
+      render();
+      if (!ok) return;
+      const empty = Array.from(texte.querySelectorAll('.dida[data-k^="dida:' + ref[0] + "," + ref[1] + ',"]'))
+        .find(d => !d.textContent);
+      if (empty) { placeCaret(empty, 0); empty.dataset.dirty = "1"; }
+    }))});
+  entries.push({label: "Nouvelle scène ici", action: () => flush().then(() =>
+    send({op: "scene_new", ref, offset}, () => render()))});
+  entries.push({label: "Nouvel acte ici", action: () => flush().then(() =>
+    send({op: "act_new", ref, offset}, () => render()))});
+  openMenu(ev.clientX + 2, ev.clientY + 2, entries);
+});
+
+// bouton « Supprimer » d'une didascalie
+const didaButton = document.getElementById("supprdida");
+let didaTarget = null;
+function showDidaButton(e) {
+  didaTarget = e;
+  const r = e.getBoundingClientRect();
+  didaButton.style.display = "block";
+  didaButton.style.left = (r.right + 6 + scrollX) + "px";
+  didaButton.style.top = (r.top + scrollY) + "px";
+}
+function hideDidaButton() {
+  if (!didaTarget || document.activeElement !== didaTarget) { didaButton.style.display = "none"; didaTarget = null; }
+}
+texte.addEventListener("scroll", () => { if (didaTarget) showDidaButton(didaTarget); });
+didaButton.addEventListener("mousedown", ev => ev.preventDefault());
+didaButton.addEventListener("click", () => {
+  if (!didaTarget) return;
+  const ref = refOf(didaTarget.dataset.k.slice(5));
+  didaTarget.dataset.dirty = "";
+  clearTimeout(timers.get(didaTarget));
+  didaButton.style.display = "none";
+  didaTarget = null;
+  flush().then(() => send({op: "direction_delete", ref}, () => render()));
+});
+
+// ---------- clavier ----------
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && menu) { closeMenu(); ev.preventDefault(); return; }
+  if (ev.ctrlKey && !ev.altKey && (ev.code === "Space" || ev.key === " ")) {
+    ev.preventDefault();
+    if (video.getAttribute("src")) video.paused ? video.play() : video.pause();
+  } else if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+    ev.preventDefault();
+    if (video.duration) {
+      const t = video.currentTime + (ev.key === "ArrowLeft" ? -5 : 5);
+      video.currentTime = Math.max(0, Math.min(video.duration, t));
+    }
+  } else if (ev.key === "Tab" && !ev.ctrlKey && !ev.altKey) {
+    ev.preventDefault();
+    closeMenu();
+    nextSpeech(ev.shiftKey ? -1 : 1);
+  }
+});
+window.addEventListener("beforeunload", () => { flush(); });
+
+// ---------- démarrage ----------
+call("/api/piece").then(s => { state = s; render(); setVideo(); setStatus("prêt"); })
+  .catch(e => setStatus("impossible de lire la pièce : " + e.message, true));
+</script>
+</body>
+</html>
