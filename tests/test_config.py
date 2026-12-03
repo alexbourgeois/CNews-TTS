@@ -31,6 +31,7 @@ def test_load_repo_config():
 def test_theatre_settings_default_and_override(tmp_path):
     cfg = load_config(REPO / "config.toml")
     assert cfg.theatre.max_gap_s == 2.0 and cfg.theatre.sheet_frames == 6
+    assert cfg.theatre.cut_threshold == 0.18
     assert cfg.theatre_dir == REPO / "data" / "theatre"
     text = (REPO / "config.toml").read_text(encoding="utf-8")
     without = text.split("[theatre]")[0]

@@ -128,3 +128,15 @@ def prepared(config_file, tmp_path):
     w = Workdir.for_video(cfg.theatre_dir, video)
     w.casting_toml.write_text('[voix]\nV01 = "MARIE"\nV02 = "PAUL"\n', encoding="utf-8")
     return w
+
+
+def with_big_cover(video: Path) -> Path:
+    """Copie de la vidéo avec une jaquette bleue 1920×1080 rangée comme piste vidéo « attached_pic »."""
+    from PIL import Image
+
+    cover = video.with_name("jaquette.jpg")
+    Image.new("RGB", (1920, 1080), (0, 0, 255)).save(cover)
+    out = video.with_name(video.stem + "-jaquette.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-i", str(cover), "-map", "0", "-map", "1",
+                    "-c", "copy", "-disposition:v:1", "attached_pic", str(out)], check=True)
+    return out

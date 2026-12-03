@@ -12,6 +12,7 @@ class TheatreSettings:
     max_gap_s: float = 2.0  # silence après une fin de phrase qui coupe une réplique
     scene_silence_s: float = 4.0  # silence de dialogue où un changement de plan peut ouvrir une scène
     min_scene_s: float = 20.0  # durée minimale d'une scène provisoire
+    cut_threshold: float = 0.18  # sensibilité du repérage des changements de plan (0 à 1, plus bas = plus de plans)
     sheet_frames: int = 6  # vignettes par planche-contact
     doubt_logprob: float = -1.0  # segment douteux si avg_logprob est en dessous
     doubt_compression: float = 2.4  # … ou si compression_ratio est au-dessus

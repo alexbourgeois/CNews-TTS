@@ -35,17 +35,60 @@ def assign_voices(words: list[Word], turns: list[Turn]) -> list[str]:
     return voices
 
 
-def smooth_islands(words: list[Word], voices: list[str]) -> list[str]:
-    """Un mot seul d'une autre voix au milieu d'une phrase reprend la voix de ses voisins.
+MAX_RUN = 8  # mots d'une autre voix dans une phrase, au plus, qui prennent la voix majoritaire de la phrase
 
-    Il garde la sienne si le mot d'avant finit une phrase et que lui-même en finit une : c'est une vraie réplique
-    d'un mot (« Oui. »).
+
+def _is_punctuation(word: Word) -> bool:
+    return not any(c.isalnum() for c in word.text)
+
+
+def _runs(voices: list[str], start: int, end: int) -> list[tuple[int, int]]:
+    """(début, fin exclue) des suites de mots d'une même voix entre start et end."""
+    runs, first = [], start
+    for k in range(start + 1, end + 1):
+        if k == end or voices[k] != voices[first]:
+            runs.append((first, k))
+            first = k
+    return runs
+
+
+def _sentences(words: list[Word]) -> list[tuple[int, int]]:
+    bounds, start = [], 0
+    for k, word in enumerate(words):
+        if ends_sentence(word) or k == len(words) - 1:
+            bounds.append((start, k + 1))
+            start = k + 1
+    return bounds
+
+
+def smooth_islands(words: list[Word], voices: list[str]) -> list[str]:
+    """Corrige les frontières entre voix, que la séparation des voix place souvent un ou deux mots trop tôt.
+
+    1. Un mot fait seulement de ponctuation prend la voix du mot d'avant.
+    2. Dans une phrase, les mots d'une voix minoritaire (au plus MAX_RUN à la suite) prennent la voix majoritaire :
+       Whisper fait commencer un peu trop tôt le premier mot d'une phrase, qui tombe dans le tour d'avant. Une fin
+       de phrase minoritaire n'est reprise que si la phrase suivante commence dans la voix majoritaire : sinon
+       c'est une vraie interruption. Une phrase d'un seul mot (« Oui. ») garde sa voix.
     """
     out = list(voices)
-    for k in range(1, len(words) - 1):
-        before, here, after = voices[k - 1], voices[k], voices[k + 1]
-        if before == after != here and not (ends_sentence(words[k - 1]) and ends_sentence(words[k])):
-            out[k] = before
+    for k in range(1, len(words)):
+        if _is_punctuation(words[k]):
+            out[k] = out[k - 1]
+    for start, end in _sentences(words):
+        counts: dict[str, int] = {}
+        for v in out[start:end]:
+            counts[v] = counts.get(v, 0) + 1
+        ranked = sorted(counts.values(), reverse=True)
+        if len(ranked) < 2 or ranked[0] == ranked[1]:
+            continue
+        major = max(counts, key=counts.get)
+        following = out[end] if end < len(out) else None
+        for a, b in _runs(out, start, end):
+            if out[a] == major or b - a > MAX_RUN:
+                continue
+            if b == end and following != major:
+                continue
+            out[a:b] = [major] * (b - a)
     return out
 
 

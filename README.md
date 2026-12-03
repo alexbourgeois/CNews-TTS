@@ -192,6 +192,7 @@ La commande `theatre` transforme un épisode de fiction (fichier `.mp4`) en **sc
 | `max_gap_s` | Silence (s) après une fin de phrase qui coupe une réplique en deux (2,0) |
 | `scene_silence_s` | Silence de dialogue (s) où un changement de plan peut ouvrir une scène provisoire (4,0) |
 | `min_scene_s` | Durée minimale (s) d'une scène provisoire (20) |
+| `cut_threshold` | Sensibilité du repérage des changements de plan, de 0 à 1 : plus bas, plus de plans repérés (0,18) |
 | `sheet_frames` | Vignettes par planche-contact (6) |
 | `doubt_logprob` / `doubt_compression` / `doubt_no_speech` | Seuils qui marquent une réplique « douteuse » pour le relecteur (-1,0 / 2,4 / 0,6) |
 

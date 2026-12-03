@@ -49,3 +49,14 @@ def test_detect_cuts_and_render_scene(tmp_path):              # 3 s d'une couleu
     render_scene(video, Scene(1, 0.0, 6.0), tmp_path / "S001", n=3)
     assert sorted(p.name for p in (tmp_path / "S001").iterdir()) == [
         "00-00-01.jpg", "00-00-03.jpg", "00-00-05.jpg", "planche.jpg"]
+
+
+def test_cover_picture_is_not_taken_for_the_video(tmp_path):     # mkv / mp4 avec jaquette plus grande que l'image
+    from conftest import with_big_cover
+
+    video = with_big_cover(two_color_video(tmp_path))
+    cuts = detect_cuts(video, None, None)
+    assert len(cuts) == 1 and abs(cuts[0] - 3.0) < 0.2
+    render_scene(video, Scene(1, 0.0, 2.0), tmp_path / "S001", n=1)
+    r, g, b = Image.open(tmp_path / "S001" / "00-00-01.jpg").convert("RGB").getpixel((10, 10))
+    assert r > 200 and b < 60                                     # rouge de la vidéo, pas le bleu de la jaquette

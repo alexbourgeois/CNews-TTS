@@ -186,7 +186,7 @@ def run_prepare(cfg: Config, video: Path, track: int | None = None, start: float
     turns = load_json(w.turns, Turn)
     if not w.scenes.exists():
         out("Repérage des changements de plan et découpage en scènes provisoires…")
-        cuts = detect_cuts(video, start, end)
+        cuts = detect_cuts(video, start, end, threshold=t.cut_threshold)
         write_text_atomic(w.cuts, json.dumps(cuts))
         save_json(w.scenes, provisional_scenes(cuts, words, offset, stop, t.scene_silence_s, t.min_scene_s))
     scenes = load_json(w.scenes, Scene)

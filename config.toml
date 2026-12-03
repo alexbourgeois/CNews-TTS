@@ -67,6 +67,8 @@ port = 8000
 max_gap_s = 2.0               # silence (s) après une fin de phrase qui coupe une réplique en deux
 scene_silence_s = 4.0         # silence de dialogue (s) où un changement de plan peut ouvrir une nouvelle scène
 min_scene_s = 20.0            # durée minimale (s) d'une scène provisoire
+cut_threshold = 0.18          # sensibilité du repérage des changements de plan : plus bas = plus de plans repérés
+                              # (0,18 retenu sur un épisode réel : 0,35 manquait les plans des scènes de nuit)
 sheet_frames = 6              # vignettes par planche-contact
 doubt_logprob = -1.0          # réplique marquée douteuse si la confiance de Whisper (avg_logprob) est plus basse…
 doubt_compression = 2.4       # … ou si le texte se répète trop (compression_ratio plus haut)…

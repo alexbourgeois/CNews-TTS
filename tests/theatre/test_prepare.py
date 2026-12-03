@@ -71,3 +71,17 @@ def test_prepare_without_any_word_and_without_video(cfg, tmp_path):
     assert run_prepare(cfg, video, model=FakeModel([]), diarizer=FakeDiarizer([]), out=said.append) == 0
     assert any("Aucun mot" in s for s in said)
     assert run_prepare(cfg, tmp_path / "absent.mp4", out=lambda s: None) == 1
+
+
+def test_prepare_uses_the_cut_threshold_setting(cfg, tmp_path, monkeypatch):
+    import dataclasses
+
+    from cnews_tts.theatre import prepare
+
+    seen = []
+    monkeypatch.setattr(prepare, "detect_cuts", lambda video, start, end, threshold: seen.append(threshold) or [])
+    cfg = dataclasses.replace(cfg, theatre=dataclasses.replace(cfg.theatre, cut_threshold=0.22))
+    video = make_video(tmp_path, seconds=30, audio_tracks=1)
+    assert run_prepare(cfg, video, model=FakeModel(SEGS), diarizer=FakeDiarizer([(0.0, 30.0, "A")]),
+                       out=lambda s: None) == 0
+    assert seen == [0.22]
