@@ -5,6 +5,7 @@ import urllib.request
 
 import pytest
 
+from cnews_tts.theatre.editing import EditError
 from cnews_tts.theatre.editor import EditorSession, start_editor
 from cnews_tts.theatre.model import Word, save_json
 from cnews_tts.theatre.workdir import Workdir
@@ -39,8 +40,9 @@ def get(url, headers=None):
         return r.status, dict(r.headers), r.read()
 
 
-def post(url, data):
-    req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": "application/json"}, method="POST")
+def post(url, data, headers=None):
+    headers = {"Content-Type": "application/json", **(headers or {})}
+    req = urllib.request.Request(url, json.dumps(data).encode(), headers, method="POST")
     try:
         with urllib.request.urlopen(req) as r:
             return r.status, json.loads(r.read())
@@ -62,7 +64,8 @@ def test_page_and_state(server):
 
 
 def test_op_saves_script_and_backup(server, workdir):
-    status, state = post(server + "/api/op", {"op": "speaker", "ref": [0, 0, 2], "name": "LÉA"})
+    status, state = post(server + "/api/op", {"op": "speaker", "ref": [0, 0, 2], "name": "LÉA",
+                                                "revision": 0})
     assert status == 200 and state["acts"][0]["scenes"][0]["items"][2]["name"] == "LÉA"
     assert "LÉA: Oui. {V02 ?}" in workdir.script.read_text(encoding="utf-8")
     assert "PAUL: Oui. {V02 ?}" in workdir.script_backup.read_text(encoding="utf-8")
@@ -70,8 +73,11 @@ def test_op_saves_script_and_backup(server, workdir):
 
 def test_bad_operation_answers_400_and_keeps_file(server, workdir):     # point de vigilance 2
     before = workdir.script.read_bytes()
-    for op in ({"op": "merge", "ref": [0, 0, 1]}, {"op": "nope"}, {"op": "text", "ref": [9, 9, 9], "text": "x"},
-               {"op": "text", "ref": [0, 0, 2]}, {"op": "characters", "text": "LIEU: Paris"}):
+    for op in ({"op": "merge", "ref": [0, 0, 1], "revision": 0}, {"op": "nope"},
+               {"op": "text", "ref": [9, 9, 9], "text": "x", "revision": 0},
+               {"op": "text", "ref": [0, 0, 2], "revision": 0},
+               {"op": "characters", "text": "LIEU: Paris"},
+               {"op": "text", "ref": [0, 0, 2], "text": "x"}):                      # le dernier : sans révision
         status, body = post(server + "/api/op", op)
         assert status == 400 and body["error"], op
     assert workdir.script.read_bytes() == before
@@ -79,7 +85,7 @@ def test_bad_operation_answers_400_and_keeps_file(server, workdir):     # point 
 
 def test_scene_new_takes_the_time_of_its_first_speech(workdir):
     session = EditorSession(workdir, None)
-    state = session.apply({"op": "scene_new", "ref": [0, 0, 3], "offset": 0})
+    state = session.apply({"op": "scene_new", "ref": [0, 0, 3], "offset": 0, "revision": 0})
     assert state["acts"][0]["scenes"][1]["start"] == 12.0                   # « Bon. » à 12,5 s, arrondi
     assert "== SCENE == [00:00:12]" in workdir.script.read_text(encoding="utf-8")
 
@@ -137,3 +143,40 @@ def test_remux_failure_is_a_clear_error(workdir, tmp_path):
     with pytest.raises(RuntimeError):
         session.remux()
     assert not workdir.video_copy.exists()
+
+
+def test_stale_page_is_refused(workdir):                     # références d'avant une coupe, une fusion…
+    session = EditorSession(workdir, None)
+    assert session.apply({"op": "merge", "ref": [0, 0, 3], "revision": 0})["revision"] == 1
+    before = workdir.script.read_bytes()
+    with pytest.raises(EditError, match="à jour"):
+        session.apply({"op": "text", "ref": [0, 0, 4], "text": "Écrasé.", "revision": 0})
+    assert workdir.script.read_bytes() == before
+    state = session.apply({"op": "text", "ref": [0, 0, 4], "text": "Encore !", "revision": 1})
+    assert state["revision"] == 1                                # une frappe ne change pas les positions
+    assert session.apply({"op": "header", "field": "title", "text": "T"})["title"] == "T"   # pas de position
+
+
+def test_times_kept_when_no_speech_changes(workdir, monkeypatch):
+    import cnews_tts.theatre.editor as editor
+
+    session = EditorSession(workdir, None)
+    calls = []
+    monkeypatch.setattr(editor, "speech_times", lambda p, w: calls.append(1) or {})
+    session.apply({"op": "speaker", "ref": [0, 0, 2], "name": "LÉA", "revision": 0})
+    session.apply({"op": "presents", "act": 0, "scene": 0, "text": "Marie", "revision": 0})
+    session.apply({"op": "header", "field": "title", "text": "T"})
+    assert calls == []
+    session.apply({"op": "text", "ref": [0, 0, 2], "text": "Si.", "revision": 0})
+    assert calls == [1]
+
+
+def test_other_sites_cannot_write(server, workdir):          # une page web ouverte ailleurs dans le navigateur
+    before = workdir.script.read_bytes()
+    op = {"op": "header", "field": "title", "text": "Piraté"}
+    status, _ = post(server + "/api/op", op, {"Content-Type": "text/plain"})
+    assert status == 400
+    status, _ = post(server + "/api/op", op, {"Origin": "https://exemple.com"})
+    assert status == 403
+    assert workdir.script.read_bytes() == before
+    assert post(server + "/api/op", op, {"Origin": server})[0] == 200

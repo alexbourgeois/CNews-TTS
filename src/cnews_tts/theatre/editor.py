@@ -26,6 +26,13 @@ from cnews_tts.theatre.workdir import Workdir
 CHUNK = 1 << 20  # la vidéo part par blocs de 1 Mio
 _TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mkv": "video/x-matroska", ".webm": "video/webm"}
 _GONE = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)  # le navigateur a coupé la connexion
+# Opérations qui déplacent des éléments : après elles, les positions connues de la page ne valent plus.
+_STRUCTURE = {"split", "merge", "direction_insert", "direction_delete", "scene_new", "scene_delete", "act_new",
+              "act_delete"}
+# Opérations qui ne changent ni le texte ni la place d'aucune réplique : les heures restent les mêmes.
+_SAME_TIMES = {"speaker", "presents", "header", "characters", "direction_text"}
+# Opérations sans position : elles n'ont pas besoin d'une page à jour.
+_NO_POSITION = {"header", "characters"}
 
 
 def _field(op: dict, key: str):
@@ -81,6 +88,7 @@ class EditorSession:
         self.track = int(params.get("track") or 0)
         write_text_atomic(workdir.script_backup, text)  # état d'avant cette séance d'édition
         self.times = speech_times(self.play, self.words)
+        self.revision = 0  # augmente à chaque opération qui déplace des éléments
         self._lock = threading.Lock()
         self._remux_lock = threading.Lock()
 
@@ -91,6 +99,10 @@ class EditorSession:
         return self.source if self.source and self.source.is_file() else None
 
     def state(self) -> dict:
+        with self._lock:
+            return self._state()
+
+    def _state(self) -> dict:
         play, times = self.play, self.times
         path = self.video_path()
         is_copy = path is not None and path == self.workdir.video_copy
@@ -110,8 +122,9 @@ class EditorSession:
                 out_scenes.append({"number": number, "start": scene.start, "present": scene.present,
                                    "menu": {"present": present, "others": others}, "items": items})
             acts.append({"title": title, "scenes": out_scenes})
-        return {"name": self.workdir.root.name, "title": play.title, "subtitle": play.subtitle,
-                "creation": play.creation, "dedication": play.dedication, "place": play.place,
+        return {"name": self.workdir.root.name, "revision": self.revision, "title": play.title,
+                "subtitle": play.subtitle, "creation": play.creation, "dedication": play.dedication,
+                "place": play.place,
                 "characters": [[n, about] for n, about in play.characters],
                 "video": {"url": None if path is None else ("/video?copie" if is_copy else "/video"),
                           "path": str(self.source) if self.source else "", "copy": is_copy},
@@ -162,12 +175,18 @@ class EditorSession:
         if not isinstance(op, dict):
             raise EditError("opération illisible")
         with self._lock:
+            kind = op.get("op")
+            if kind not in _NO_POSITION and op.get("revision") != self.revision:
+                raise EditError("la page n'était plus à jour : elle se remet à jour, recommencez")
             play = copy.deepcopy(self.play)
             self._run(play, op)
             text = check_saved(play)
             write_text_atomic(self.workdir.script, text)
-            self.play, self.times = play, speech_times(play, self.words)
-            return self.state()
+            times = self.times if kind in _SAME_TIMES else speech_times(play, self.words)
+            self.play, self.times = play, times
+            if kind in _STRUCTURE:
+                self.revision += 1
+            return self._state()
 
     def remux(self) -> None:
         """Copie de la vidéo en MP4, sans réencodage (image et piste son de prepare) ; RuntimeError si ffmpeg échoue."""
@@ -208,9 +227,23 @@ def start_editor(session: EditorSession, port: int = 0) -> ThreadingHTTPServer:
             else:
                 self._send(404, b"", "text/plain")
 
+        def _foreign(self) -> bool:
+            """Requête venue d'un autre site ouvert dans le navigateur (seule la page de l'éditeur peut écrire)."""
+            port = self.server.server_address[1]
+            ours = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            origin = self.headers.get("Origin")
+            if origin is not None and urlparse(origin).netloc not in ours:
+                return True
+            return self.headers.get("Host", "") not in ours
+
         def do_POST(self):
             path = urlparse(self.path).path
+            if self._foreign():
+                self._json({"error": "requête refusée : elle ne vient pas de la page de l'éditeur"}, 403)
+                return
             try:
+                if not self.headers.get("Content-Type", "").startswith("application/json"):
+                    raise EditError("requête illisible (JSON attendu)")
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0))
                 if path == "/api/op":
                     try:

@@ -114,6 +114,7 @@ function editable(e, key, vide) {
   e.contentEditable = "plaintext-only";
   e.spellcheck = true;
   e.dataset.k = key;
+  e.dataset.rev = state.revision;   // positions valables pour cette version de la page
   if (vide) e.dataset.vide = vide;
   return e;
 }
@@ -129,28 +130,51 @@ function setStatus(text, error) {
 
 // ---------- échanges avec le serveur ----------
 async function call(url, body) {
-  const r = await fetch(url, body === undefined ? {} :
-    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const r = await fetch(url, body === undefined ? {} : {method: "POST", keepalive: true,
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   let data;
   try { data = await r.json(); } catch (e) { data = {error: "réponse illisible du serveur"}; }
-  if (!r.ok) throw new Error(data.error || ("erreur " + r.status));
+  if (!r.ok) {
+    const err = new Error(data.error || ("erreur " + r.status));
+    err.status = r.status;
+    throw err;
+  }
   return data;
 }
-// Les opérations partent une par une, dans l'ordre : les références restent justes.
+// Opérations qui déplacent des éléments : pendant qu'elles partent, le texte est figé (rien ne peut viser une
+// position qui va changer) ; la page est redessinée à leur retour.
+const STRUCTURE = new Set(["split", "merge", "direction_insert", "direction_delete", "scene_new", "scene_delete",
+                           "act_new", "act_delete"]);
+let pending = 0;
+// Les opérations partent une par une, dans l'ordre ; chacune porte la version de la page qui l'a demandée, et le
+// serveur refuse une position d'avant une coupe, une fusion…
 function send(op, after) {
+  const structural = STRUCTURE.has(op.op);
+  pending++;
+  if (structural) { closeMenu(); texte.inert = true; }
   queue = queue.then(async () => {
     setStatus("enregistrement…");
+    let ok = false, status = 0;
     try {
       state = await call("/api/op", op);
-      setStatus("enregistré ✓");
-      if (after) after(true);
+      ok = true;
+      setStatus(unsaved() ? "enregistrement en attente…" : "enregistré ✓");
+    } catch (e) {
+      status = e.status || 0;
+      setStatus(status === 400 ? e.message : "NON ENREGISTRÉ : " + e.message + " (nouvel essai dans 3 s)", true);
+    }
+    pending--;
+    if (structural) texte.inert = false;
+    try {
+      if (after) after(ok, status);
+      else if (structural || (!ok && status === 400)) render();
     } catch (e) {
       setStatus(e.message, true);
-      if (after) after(false);
     }
   });
   return queue;
 }
+function unsaved() { return texte.querySelector('[data-dirty="1"]') !== null; }
 
 // ---------- dessin de la pièce ----------
 function render(focusKey, caret) {
@@ -238,10 +262,10 @@ const timers = new Map();
 function textOp(e) {
   const k = e.dataset.k, value = e.innerText.replace(/\n+$/, "");
   const [kind, rest] = [k.slice(0, k.indexOf(":") < 0 ? k.length : k.indexOf(":")), k.slice(k.indexOf(":") + 1)];
-  const ref = rest.split(",").map(Number);
-  if (kind === "rep") return {op: "text", ref, text: value};
-  if (kind === "dida") return value.trim() ? {op: "direction_text", ref, text: value} : null;
-  if (kind === "pres") return {op: "presents", act: ref[0], scene: ref[1], text: value};
+  const ref = rest.split(",").map(Number), revision = Number(e.dataset.rev);
+  if (kind === "rep") return {op: "text", ref, text: value, revision};
+  if (kind === "dida") return value.trim() ? {op: "direction_text", ref, text: value, revision} : null;
+  if (kind === "pres") return {op: "presents", act: ref[0], scene: ref[1], text: value, revision};
   if (kind === "field") return {op: "header", field: rest, text: value};
   if (k === "chars") return {op: "characters", text: value};
   return null;
@@ -255,13 +279,22 @@ function commit(e, leaving) {
     if (!leaving) return queue;          // didascalie vidée : supprimée seulement quand on la quitte
     e.dataset.dirty = "";
     const ref = k.slice(5).split(",").map(Number);
-    return send({op: "direction_delete", ref}, () => render());
+    return send({op: "direction_delete", ref, revision: Number(e.dataset.rev)});
   }
   const op = textOp(e);
   if (!op) return queue;
   e.dataset.dirty = "";
-  return send(op, ok => {
+  return send(op, (ok, status) => {
     if (ok) return;
+    if (status !== 400) {
+      // panne passagère (serveur arrêté, fichier bloqué) : le texte tapé reste à l'écran et repart dans 3 s
+      if (e.isConnected) {
+        e.dataset.dirty = "1";
+        clearTimeout(timers.get(e));
+        timers.set(e, setTimeout(() => commit(e, true), 3000));
+      }
+      return;
+    }
     // refusé : encore dans le bloc, on le laisse corriger (et on renverra à la sortie) ;
     // sorti du bloc, on remet le texte du fichier
     if (document.activeElement === e) e.dataset.dirty = "1";
@@ -420,37 +453,38 @@ function keyOf(ref) { return ref.join(","); }
 texte.addEventListener("click", ev => {
   const n = ev.target.closest(".nom span.n");
   if (n) {
-    const ref = refOf(n.dataset.ref), item = itemOf(n.dataset.ref);
+    const ref = refOf(n.dataset.ref), item = itemOf(n.dataset.ref), revision = state.revision;
     const scene = state.acts[ref[0]].scenes[ref[1]];
     setCurrent(n.dataset.ref, true);
     const entries = [{label: "Qui dit cette réplique ?", cls: "t"}];
-    entries.push(...nameEntries(scene, item.name, name => flush().then(() => send({op: "speaker", ref, name},
+    entries.push(...nameEntries(scene, item.name, name => (flush(), send({op: "speaker", ref, name, revision},
       () => render("rep:" + keyOf(ref))))));
     entries.push({label: "Supprimer (rejoint la réplique d'avant)", cls: "del" + (item.can_merge ? "" : " gris"),
       title: item.can_merge ? "" : "rien à réunir au-dessus : première réplique de la scène ou didascalie juste avant",
-      action: () => flush().then(() => {
+      action: () => {
         const prev = [ref[0], ref[1], ref[2] - 1];
         const caret = itemOf(keyOf(prev)).text.length + 1;
         current = keyOf(prev);
-        return send({op: "merge", ref}, () => render("rep:" + keyOf(prev), caret));
-      })});
+        flush();
+        send({op: "merge", ref, revision}, () => render("rep:" + keyOf(prev), caret));
+      }});
     const r = n.getBoundingClientRect();
     openMenu(r.right + 10, r.top - 4, entries);
     return;
   }
   const h = ev.target.closest(".scene, .acte");
   if (h) {
-    const a = Number(h.dataset.act);
+    const a = Number(h.dataset.act), revision = state.revision;
     if (h.classList.contains("scene")) {
       const s = Number(h.dataset.scene), scene = state.acts[a].scenes[s];
       if (scene.start !== null) seekTo(scene.start);
       openMenu(ev.clientX, ev.clientY + 8, [{label: "Supprimer cette scène (elle rejoint la scène d'avant)",
         cls: "del" + (h.dataset.first ? " gris" : ""), title: h.dataset.first ? "première scène de la pièce" : "",
-        action: () => flush().then(() => send({op: "scene_delete", act: a, scene: s}, () => render()))}]);
+        action: () => (flush(), send({op: "scene_delete", act: a, scene: s, revision}, () => render()))}]);
     } else {
       openMenu(ev.clientX, ev.clientY + 8, [{label: "Supprimer cet acte (il rejoint l'acte d'avant)",
         cls: "del" + (a === 0 ? " gris" : ""), title: a === 0 ? "premier acte" : "",
-        action: () => flush().then(() => send({op: "act_delete", act: a}, () => render()))}]);
+        action: () => (flush(), send({op: "act_delete", act: a, revision}, () => render()))}]);
     }
   }
 });
@@ -476,7 +510,7 @@ texte.addEventListener("contextmenu", ev => {
   if (!e) return;
   ev.preventDefault();
   const isSpeech = e.classList.contains("rep");
-  const key = e.dataset.k.slice(e.dataset.k.indexOf(":") + 1), ref = refOf(key);
+  const key = e.dataset.k.slice(e.dataset.k.indexOf(":") + 1), ref = refOf(key), revision = state.revision;
   const offset = isSpeech ? offsetAt(e, ev.clientX, ev.clientY) : 0;
   const scene = state.acts[ref[0]].scenes[ref[1]];
   const entries = [];
@@ -484,22 +518,22 @@ texte.addEventListener("contextmenu", ev => {
     setCurrent(key, true);
     placeCaret(e, offset);
     entries.push({label: "Couper ici et donner la suite à…", cls: "t"});
-    entries.push(...nameEntries(scene, null, name => flush().then(() => send({op: "split", ref, offset, name},
+    entries.push(...nameEntries(scene, null, name => (flush(), send({op: "split", ref, offset, name, revision},
       () => render("rep:" + keyOf([ref[0], ref[1], ref[2] + 1]))))));
     entries.push("-");
   }
-  entries.push({label: "Insérer une didascalie ici", action: () => flush().then(() =>
-    send({op: "direction_insert", ref, offset, text: ""}, ok => {
+  entries.push({label: "Insérer une didascalie ici", action: () => (flush(),
+    send({op: "direction_insert", ref, offset, text: "", revision}, ok => {
       render();
       if (!ok) return;
       const empty = Array.from(texte.querySelectorAll('.dida[data-k^="dida:' + ref[0] + "," + ref[1] + ',"]'))
         .find(d => !d.textContent);
       if (empty) { placeCaret(empty, 0); empty.dataset.dirty = "1"; }
     }))});
-  entries.push({label: "Nouvelle scène ici", action: () => flush().then(() =>
-    send({op: "scene_new", ref, offset}, () => render()))});
-  entries.push({label: "Nouvel acte ici", action: () => flush().then(() =>
-    send({op: "act_new", ref, offset}, () => render()))});
+  entries.push({label: "Nouvelle scène ici", action: () => (flush(),
+    send({op: "scene_new", ref, offset, revision}, () => render()))});
+  entries.push({label: "Nouvel acte ici", action: () => (flush(),
+    send({op: "act_new", ref, offset, revision}, () => render()))});
   openMenu(ev.clientX + 2, ev.clientY + 2, entries);
 });
 
@@ -520,12 +554,13 @@ texte.addEventListener("scroll", () => { if (didaTarget) showDidaButton(didaTarg
 didaButton.addEventListener("mousedown", ev => ev.preventDefault());
 didaButton.addEventListener("click", () => {
   if (!didaTarget) return;
-  const ref = refOf(didaTarget.dataset.k.slice(5));
+  const ref = refOf(didaTarget.dataset.k.slice(5)), revision = Number(didaTarget.dataset.rev);
   didaTarget.dataset.dirty = "";
   clearTimeout(timers.get(didaTarget));
   didaButton.style.display = "none";
   didaTarget = null;
-  flush().then(() => send({op: "direction_delete", ref}, () => render()));
+  flush();
+  send({op: "direction_delete", ref, revision}, () => render());
 });
 
 // ---------- clavier ----------
@@ -546,7 +581,12 @@ document.addEventListener("keydown", ev => {
     nextSpeech(ev.shiftKey ? -1 : 1);
   }
 });
-window.addEventListener("beforeunload", () => { flush(); });
+window.addEventListener("beforeunload", ev => {
+  if (!unsaved() && !pending) return;
+  flush();                       // part même si l'onglet se ferme (keepalive)
+  ev.preventDefault();           // et le navigateur demande confirmation
+  ev.returnValue = "";
+});
 
 // ---------- démarrage ----------
 call("/api/piece").then(s => { state = s; render(); setVideo(); setStatus("prêt"); })
