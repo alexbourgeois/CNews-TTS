@@ -1,6 +1,7 @@
 """Sorties de « theatre epreuve » : le texte balisé pour la mise en page et l'épreuve HTML de relecture."""
 
 import html
+import math
 import re
 
 from cnews_tts.theatre.model import format_clock
@@ -8,6 +9,17 @@ from cnews_tts.theatre.playscript import Direction, Play, SceneBlock, Speech
 from cnews_tts.theatre.typo import act_title, french_typo
 
 _UNNAMED = re.compile(r"^V\d+$")  # voix encore sans nom
+
+# Estimation de la hauteur imprimée d'une scène, en lignes de 15 pt. Page A4, marges de 72 pt, EB Garamond 12 pt
+# sur 15 pt : environ 46 lignes par page. Environ 92 caractères par ligne de réplique, 75 par didascalie (plus étroite).
+LINE_HEIGHT_PT = 15
+PAGE_LINES = 46
+REPLY_CHARS_PER_LINE = 92
+DIRECTION_CHARS_PER_LINE = 75
+PRESENT_LINES = 1 + 14 / 15  # une ligne de présents, plus son espace après
+DIRECTION_SPACE = 14 / 15  # espace après une didascalie
+SPEAKER_LINES = 1 + 13 / 15  # nom du personnage, plus son espace après
+SHORT_SCENE_LINES = 23  # une demi-page : en dessous, la scène ne force pas de nouvelle page
 
 
 def _clean(text: str) -> str:
@@ -36,8 +48,24 @@ def numbered(play: Play):
         yield title, scenes
 
 
+def scene_lines(scene: SceneBlock) -> float:
+    """Hauteur imprimée estimée de la scène, en lignes de 15 pt, sans la ligne du titre « Scène N »."""
+    total = PRESENT_LINES if scene.present else 0.0
+    for item in scene.items:
+        if isinstance(item, Direction):
+            total += math.ceil(len(_clean(item.text)) / DIRECTION_CHARS_PER_LINE) + DIRECTION_SPACE
+        else:
+            cue = f"({_clean(item.cue)}) " if item.cue else ""
+            total += SPEAKER_LINES + math.ceil(len(cue + _clean(item.text)) / REPLY_CHARS_PER_LINE)
+    return total
+
+
 def layout_text(play: Play) -> str:
-    """Texte balisé mise-en-page.txt : un paragraphe par ligne, précédé de @@BALISE@@."""
+    """Texte balisé mise-en-page.txt : un paragraphe par ligne, précédé de @@BALISE@@.
+
+    Une scène commence en haut d'une page (@@SCENEP@@) sauf juste après un acte ou en tête du texte (@@SCENE@@),
+    ou si elle est courte (moins d'une demi-page) ; la première scène de la pièce suit toujours une page à part.
+    """
     out = []
 
     def tag(name: str, text: str) -> None:
@@ -53,13 +81,19 @@ def layout_text(play: Play) -> str:
             tag("PERSO", f"⟦{_clean(name)}⟧" + (f", {_clean(about)}" if about else ""))
         if play.place:
             tag("LIEU", _clean(play.place))
+    first_scene = True
     for title, scenes in numbered(play):
         if title:
             tag("ACTE", title)
         for n, scene in scenes:
             if n is None:
                 continue
-            tag("SCENE", f"Scène {n}")
+            if (out and not out[-1].startswith("@@ACTE@@ ")
+                    and (first_scene or scene_lines(scene) >= SHORT_SCENE_LINES)):
+                tag("SCENEP", f"Scène {n}")
+            else:
+                tag("SCENE", f"Scène {n}")
+            first_scene = False
             if scene.present:
                 tag("PRESENTS", _clean(scene.present))
             for item in scene.items:

@@ -12,5 +12,5 @@ def test_consignes_are_packaged_and_complete():
     assert "<!DOCTYPE html>" in maquette and "onclick" not in maquette and "data-choice" not in maquette
     layout = (folder / "mise-en-page.md").read_text(encoding="utf-8")
     for needed in ("@@NOM@@", "find.change", "autoflow", "font.list", "file.exportPdf", "maquette.html", "~#",
-                   "keepWithNext", "startParagraph", "avancement-mise-en-page.md"):
+                   "keepWithNext", "startParagraph", "avancement-mise-en-page.md", "@@SCENEP@@", '"SCENEP"'):
         assert needed in layout, needed

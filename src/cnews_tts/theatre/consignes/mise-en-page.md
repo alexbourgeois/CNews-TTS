@@ -45,7 +45,8 @@ faite (espaces insécables, guillemets « », tirets) : ne la touchez pas.
 | `@@PERSO@@` | un rôle et sa présentation | PERSO |
 | `@@LIEU@@` | « La scène est à… » | LIEU |
 | `@@ACTE@@` | « ACTE PREMIER », « ACTE II »… | ACTE |
-| `@@SCENE@@` | « Scène 1 » | SCENE |
+| `@@SCENE@@` | « Scène 1 », à la suite de ce qui précède | SCENE |
+| `@@SCENEP@@` | « Scène 2 », en haut d'une nouvelle page | SCENEP |
 | `@@PRESENTS@@` | la liste des présents | PRESENTS |
 | `@@DIDA@@` | une didascalie | DIDA |
 | `@@NOM@@` | le nom de celui qui parle | NOM |
@@ -67,11 +68,15 @@ commencer. Ses règles :
 - **Page « Personnages »** : seule sur sa page ; les rôles centrés, puis « La scène est à… » en italique.
 - **Acte** : centré, lettres très espacées, **en haut d'une nouvelle page**.
 - **Scène** : « Scène 1 » centré en petites capitales ; dessous, les présents en petites capitales plus petites.
+  **Chaque scène commence en haut d'une nouvelle page**, sauf la première scène d'un acte (elle suit le titre de
+  l'acte) et une scène très courte (moins d'une demi-page), qui suit la précédente. Ce choix est déjà fait dans le
+  texte balisé : `@@SCENEP@@` saute la page, `@@SCENE@@` non. Ne le refaites pas.
 - **Didascalie** : italique, centrée, plus étroite que le texte.
 - **Réplique** : le nom centré sur sa ligne, le texte dessous, justifié ; l'indication de jeu en italique.
 - **Pied de page** : numéro centré entre tirets, « — 7 — », sur toutes les pages sauf la page de titre.
-- **Coupures** : un nom n'est jamais seul en bas de page ; un titre de scène n'est jamais séparé de ce qui le suit ;
-  pas de ligne seule d'une réplique en haut ou en bas de page.
+- **Coupures** : un nom et sa réplique ne sont **jamais séparés par un saut de page** (pas de nom seul en bas de
+  page) ; un titre de scène n'est jamais séparé de ce qui le suit ; pas de ligne seule d'une réplique en haut ou en
+  bas de page. Une longue réplique peut continuer sur la page suivante.
 
 Les styles du § 6 traduisent ces règles. Les valeurs ont été réglées sur un essai réel : gardez-les, sauf si une
 comparaison avec la maquette montre un écart net.
@@ -113,6 +118,7 @@ style.paragraph.create {"name":"ACTE","basedOn":"Texte","para":{"align":"center"
   "spaceBefore":60,"spaceAfter":18,"keepWithNext":2,"hyphenate":false},"chars":{"size":15.5,"tracking":250}}
 style.paragraph.create {"name":"SCENE","basedOn":"Texte","para":{"align":"center","spaceBefore":26,"spaceAfter":3,
   "keepWithNext":2,"hyphenate":false},"chars":{"capitalization":"smallCaps","tracking":120}}
+style.paragraph.create {"name":"SCENEP","basedOn":"SCENE","para":{"startParagraph":"nextPage"}}
 style.paragraph.create {"name":"PRESENTS","basedOn":"Texte","para":{"align":"center","spaceAfter":14,
   "keepWithNext":2,"hyphenate":false},"chars":{"size":10.5,"capitalization":"smallCaps"}}
 style.paragraph.create {"name":"TITRE","basedOn":"Texte","para":{"align":"center","spaceBefore":220,
@@ -134,7 +140,8 @@ style.character.create {"name":"Nom-perso","chars":{"tracking":100}}
 style.character.create {"name":"Jeu","chars":{"fontStyle":"Italic"}}
 ```
 
-`startParagraph: "nextPage"` fait commencer chaque acte, et la page des personnages, en haut d'une nouvelle page.
+`startParagraph: "nextPage"` fait commencer chaque acte, chaque scène `SCENEP` et la page des personnages en haut
+d'une nouvelle page.
 `keepWithNext` garde le nom avec sa réplique, le titre de scène avec ce qui le suit ; `keepFirst` / `keepLast`
 empêchent une ligne seule de réplique en bas ou en haut de page.
 
@@ -169,6 +176,7 @@ find.change {"find":"^@@PERSO@@ (.+)$","change":"$$1","grep":true,"scope":"docum
 find.change {"find":"^@@LIEU@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"LIEU"}
 find.change {"find":"^@@ACTE@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"ACTE"}
 find.change {"find":"^@@SCENE@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"SCENE"}
+find.change {"find":"^@@SCENEP@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"SCENEP"}
 find.change {"find":"^@@PRESENTS@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"PRESENTS"}
 find.change {"find":"^@@DIDA@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"DIDA"}
 find.change {"find":"^@@NOM@@ (.+)$","change":"$$1","grep":true,"scope":"document","paraStyle":"NOM"}
@@ -181,7 +189,7 @@ layout.pages.applyParent {"pages":[0],"parent":null}
 ```
 
 Chaque `find.change` rend un `count` : comparez-le au nombre de lignes de cette balise dans `mise-en-page.txt`
-(par exemple autant de NOM que de REP). Le `find.find` final doit rendre une liste **vide** : plus aucune balise ni
+(par exemple autant de NOM que de REP ; SCENE et SCENEP ensemble, autant que de scènes). Le `find.find` final doit rendre une liste **vide** : plus aucune balise ni
 marque dans le texte. `layout.pages.applyParent` retire la page type de la page de titre : elle n'a pas de numéro.
 
 **Étape 6 — les polices.** `font.list` (§ 5, point 3).
@@ -193,7 +201,9 @@ répliques justifiées. Corrigez un écart net par `style.paragraph.edit {name, 
 `style.paragraph.create`) : tout le texte du style suit. Notez dans l'avancement que l'acte I est vérifié.
 
 **Étape 8 — le reste.** Regardez **chaque page** avec `render_page` (une échelle de 0,55 suffit pour juger les
-coupures) et notez dans l'avancement, page par page, ce qui cloche (§ 8). Ne bricolez pas une page à la main : un
+coupures) et notez dans l'avancement, page par page, ce qui cloche (§ 8). Regardez surtout le bas de chaque page :
+aucun nom ne doit y rester sans le début de sa réplique. Le blanc en bas d'une page qui précède une nouvelle scène
+est voulu : ne le signalez pas. Signalez en revanche une page qui ne porte que la fin d'une scène, quelques lignes. Ne bricolez pas une page à la main : un
 défaut qui revient se corrige dans le style ; un défaut isolé se note pour l'utilisateur.
 
 **Étape 9 — enregistrer et exporter.**
@@ -225,7 +235,7 @@ reprend à partir de ce fichier et de `piece.designcraft`, sans refaire ce qui e
 - DIDA : spaceBefore 10 → 12 (didascalies trop serrées sous les répliques)
 
 ## À retoucher à la main
-- page 7 : grand blanc en bas (la scène suivante tient en bloc sur la page 8)
+- page 8 : seulement les deux dernières lignes de la scène 4
 ```
 
 ## 8. Ce que vous ne faites pas, et la fin
@@ -243,5 +253,5 @@ reprend à partir de ce fichier et de `piece.designcraft`, sans refaire ce qui e
 2. Notez dans l'avancement que la séance est terminée.
 3. Rendez la main à l'utilisateur avec : le nombre de pages, la police employée, le nom du PDF (`piece.pdf`) et du
    document (`piece.designcraft`, à ouvrir dans DesignCraft pour retoucher), et **la liste à retoucher à la main** :
-   blancs en bas de page, coupures malheureuses, fautes repérées. Rappelez que le titre de la page de titre est
+   pages qui ne portent que quelques lignes de fin de scène, coupures malheureuses, fautes repérées. Rappelez que le titre de la page de titre est
    celui de `script.txt` (`TITRE:`) : s'il est encore le nom du fichier vidéo, c'est à l'utilisateur de l'écrire.
